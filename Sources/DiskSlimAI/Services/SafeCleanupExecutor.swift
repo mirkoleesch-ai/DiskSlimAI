@@ -21,30 +21,45 @@ struct CleanupExecutionOutcome: Sendable {
 actor SafeCleanupExecutor {
 
     private let historyURL: URL
+    private let enforceHardwareQuotaAnchor: Bool
 
     init(customStorageDirectory: URL? = nil) {
         let fm = FileManager.default
         if let customStorageDirectory {
             try? fm.createDirectory(at: customStorageDirectory, withIntermediateDirectories: true)
             self.historyURL = customStorageDirectory.appendingPathComponent("cleanup_history.json")
+            self.enforceHardwareQuotaAnchor = false
         } else {
             let appSup = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
                 ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
             let dir = appSup.appendingPathComponent("DiskSlimAI", isDirectory: true)
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
             self.historyURL = dir.appendingPathComponent("cleanup_history.json")
+            self.enforceHardwareQuotaAnchor = true
         }
     }
 
     func loadHistory() -> CleanupHistoryState {
-        guard let raw = try? Data(contentsOf: historyURL),
-              let decoded = try? JSONDecoder().decode(CleanupHistoryState.self, from: raw) else {
-            return CleanupHistoryState()
+        var state: CleanupHistoryState
+        if let raw = try? Data(contentsOf: historyURL),
+           let decoded = try? JSONDecoder().decode(CleanupHistoryState.self, from: raw) {
+            state = decoded
+        } else {
+            state = CleanupHistoryState()
         }
-        return decoded
+        if enforceHardwareQuotaAnchor {
+            let hwm = KeychainHelper.loadFreeQuotaHighWaterMark()
+            if hwm > state.freeTierBytesUsed {
+                state.freeTierBytesUsed = hwm
+            }
+        }
+        return state
     }
 
     private func saveHistory(_ state: CleanupHistoryState) {
+        if enforceHardwareQuotaAnchor {
+            KeychainHelper.recordFreeQuotaHighWaterMark(state.freeTierBytesUsed)
+        }
         if let data = try? JSONEncoder().encode(state) {
             try? data.write(to: historyURL, options: .atomic)
         }

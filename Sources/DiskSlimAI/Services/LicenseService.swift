@@ -1,14 +1,13 @@
 import CryptoKit
 import Foundation
 
-/// Cryptographic Offline Ed25519 License Engine for DiskSlim AI:
-/// - `DSPRO-…` (`pro_lifetime` €19 / `pro_team` €29): Unlocks unlimited storage, cookie & external drive cleanup (`isPaidPro = true`, `isRecoveryUnlocked = false`).
-/// - `DSREC-…` (`pro_recovery` +€15 Add-On / €34 Complete, or `pro_team_recovery`): Unlocks BOTH Pro cleanup AND File Recovery & Binary Reconstruction (`isRecoveryUnlocked = true`).
-/// - `MSBUN-…` (`com.mirkoleesch.macsuite.bundle`): MacGuardian AI + DiskSlim AI + Data Recovery Ultimate Bundle (`isRecoveryUnlocked = true`).
+/// Cryptographic Copy-Protected Ed25519 License Engine for DiskSlim AI (`LicenseService.swift`):
+/// - Zero plaintext public key in Mach-O binary (`CopyProtectionGuard.assembledPublisherPublicKeyData()`).
+/// - Hardware-bound `ThisDeviceOnly` Keychain sealing (`IOPlatformUUID` HMAC) + runtime Mach-O code-signature integrity check.
+/// - Optional air-gapped hardware-locked keys (`payload.hw` pinned to Mac Device Code).
+/// - Online seat-limit (`1` Mac vs `3` Macs) & piracy-revocation enforcement with graceful offline fallback.
 enum LicenseService {
-    /// Mirko Leesch Publisher 32-byte Ed25519 public key.
-    static let publicKeyHex = "a6fed468d9c4f4f74d2a594db0cbf5ad6aa09c4e49aedd1ac7273923c5ec69bb"
-
+    static let productID = "com.diskslim.ai"
     static let purchaseCheckoutURL = URL(string: "https://macguardian.baseguard402.xyz/diskslim#pricing")!
     static let recoveryAddonCheckoutURL = URL(string: "https://macguardian.baseguard402.xyz/diskslim#recovery-addon")!
 
@@ -18,11 +17,22 @@ enum LicenseService {
         let email: String
         let plan: String
         let seats: Int?
+        let hw: String?
         let issued_at: String
         let expires_at: String?
     }
 
     static func currentState(freeBytesUsed: Int64) -> DiskSlimLicenseState {
+        guard CopyProtectionGuard.verifyRuntimeBundleIntegrity(expectedBundleID: productID) else {
+            return DiskSlimLicenseState(
+                plan: .freeStarter,
+                licensedEmail: nil,
+                licenseKeyMasked: nil,
+                freeBytesUsed: freeBytesUsed,
+                validationMessage: "Bundle signature integrity check failed — modified binary runs in Free mode."
+            )
+        }
+
         if let stored = KeychainHelper.loadLicenseToken(),
            let verified = verifyOfflineEd25519Token(stored, freeBytesUsed: freeBytesUsed) {
             return verified
@@ -40,22 +50,44 @@ enum LicenseService {
         )
     }
 
-    static func activateLicenseKey(_ rawInput: String, freeBytesUsed: Int64) -> (ok: Bool, state: DiskSlimLicenseState, message: String) {
+    static func activateLicenseKeyAsync(_ rawInput: String, freeBytesUsed: Int64) async -> (ok: Bool, state: DiskSlimLicenseState, message: String) {
         let cleaned = rawInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else {
             return (false, currentState(freeBytesUsed: freeBytesUsed), "Please enter a valid license key (DSPRO-…, DSREC-…, or MSBUN-…).")
+        }
+        guard CopyProtectionGuard.verifyRuntimeBundleIntegrity(expectedBundleID: productID) else {
+            return (false, currentState(freeBytesUsed: freeBytesUsed), "Binary integrity violation detected.")
         }
         guard let verified = verifyOfflineEd25519Token(cleaned, freeBytesUsed: freeBytesUsed) else {
             return (
                 false,
                 currentState(freeBytesUsed: freeBytesUsed),
-                "Invalid or mismatched signature. Expected DSPRO-… (Cleaner), DSREC-… (Recovery Add-On), or MSBUN-… (Suite Bundle)."
+                "Invalid signature or hardware mismatch. Expected a genuine key for this Mac (DSPRO-…, DSREC-…, or MSBUN-…)."
             )
         }
+
+        // Enforce online seat cap (1 Mac / 3 Macs) & piracy revocation list (gracefully allows air-gapped offline Macs)
+        let seatDecision = await CopyProtectionGuard.verifyOnlineSeatAndRevocation(
+            token: cleaned,
+            productID: productID
+        )
+        switch seatDecision {
+        case .deniedRevoked(let reason):
+            return (false, currentState(freeBytesUsed: freeBytesUsed), "Copy Protection: \(reason)")
+        case .deniedSeatLimitReached(let active, let maxSeats):
+            return (
+                false,
+                currentState(freeBytesUsed: freeBytesUsed),
+                "Copy Protection: Seat limit reached (\(active)/\(maxSeats) Macs already activated for this key)."
+            )
+        case .allowedOnline, .offlineGraceAllowed:
+            break
+        }
+
         do {
             try KeychainHelper.saveLicenseToken(cleaned)
             let recNote = verified.isRecoveryUnlocked ? " (incl. Data Recovery & Reconstruction ✓)" : " (Cleaner Pro ✓)"
-            return (true, verified, "DiskSlim AI \(verified.plan.rawValue)\(recNote) activated offline (\(verified.licensedEmail ?? "Pro")).")
+            return (true, verified, "DiskSlim AI \(verified.plan.rawValue)\(recNote) hardware-bound to this Mac (\(verified.licensedEmail ?? "Pro")).")
         } catch {
             return (false, currentState(freeBytesUsed: freeBytesUsed), "Keychain error: \(error.localizedDescription)")
         }
@@ -66,7 +98,11 @@ enum LicenseService {
         return currentState(freeBytesUsed: freeBytesUsed)
     }
 
-    static func verifyOfflineEd25519Token(_ rawToken: String, freeBytesUsed: Int64 = 0) -> DiskSlimLicenseState? {
+    static func verifyOfflineEd25519Token(
+        _ rawToken: String,
+        freeBytesUsed: Int64 = 0,
+        overrideMachineUUID: String? = nil
+    ) -> DiskSlimLicenseState? {
         let trimmed = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
         let upper = trimmed.uppercased()
         let isRecoveryPrefix = upper.hasPrefix("DSREC-")
@@ -77,12 +113,12 @@ enum LicenseService {
             return nil
         }
 
+        let pubKeyData = CopyProtectionGuard.assembledPublisherPublicKeyData()
         let parts = body.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 2,
               let payloadData = decodeBase64URL(parts[0]),
               let sigData = decodeBase64URL(parts[1]),
               sigData.count == 64,
-              let pubKeyData = hexToData(publicKeyHex),
               let pubKey = try? Curve25519.Signing.PublicKey(rawRepresentation: pubKeyData),
               pubKey.isValidSignature(sigData, for: payloadData),
               let payload = try? JSONDecoder().decode(SignedPayload.self, from: payloadData) else {
@@ -96,7 +132,15 @@ enum LicenseService {
             return nil
         }
 
-        // Prevent prefix spoofing: wrapping a base `pro_lifetime` payload in `DSREC-` must NOT unlock recovery unless signed payload explicitly carries recovery/bundle!
+        // Enforce optional hardware-lock pin (`payload.hw`) if issued for a specific Device Code
+        guard CopyProtectionGuard.matchesOptionalHardwarePin(
+            payloadHardwareClaim: payload.hw,
+            productID: productID,
+            overrideMachineUUID: overrideMachineUUID
+        ) else {
+            return nil
+        }
+
         let signedHasRecovery = isSuiteBundle
             || isRecoveryProduct
             || payload.plan == "pro_recovery"
@@ -134,7 +178,7 @@ enum LicenseService {
             licensedEmail: payload.email,
             licenseKeyMasked: maskKey(trimmed),
             freeBytesUsed: freeBytesUsed,
-            validationMessage: "Verified offline via Apple CryptoKit Ed25519 (\(seats) Mac\(seats == 1 ? "" : "s") • Lifetime\(recoveryBadge))."
+            validationMessage: "Hardware-bound Ed25519 license (\(seats) Mac\(seats == 1 ? "" : "s") • Lifetime\(recoveryBadge))."
         )
     }
 
@@ -148,19 +192,5 @@ enum LicenseService {
         let rem = b64.count % 4
         if rem > 0 { b64.append(String(repeating: "=", count: 4 - rem)) }
         return Data(base64Encoded: b64)
-    }
-
-    private static func hexToData(_ hex: String) -> Data? {
-        let clean = hex.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard clean.count % 2 == 0 else { return nil }
-        var out = Data(capacity: clean.count / 2)
-        var idx = clean.startIndex
-        while idx < clean.endIndex {
-            let nxt = clean.index(idx, offsetBy: 2)
-            guard let byte = UInt8(clean[idx..<nxt], radix: 16) else { return nil }
-            out.append(byte)
-            idx = nxt
-        }
-        return out
     }
 }

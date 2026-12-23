@@ -1266,6 +1266,19 @@ struct MainDashboardView: View {
                         .font(.system(size: 11.2))
                         .foregroundStyle(.secondary)
 
+                    HStack(spacing: 5) {
+                        Image(systemName: "cpu.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.teal)
+                        Text(
+                            vm.lang == .de
+                                ? "Kopierschutz aktiv (Hardware-gebunden an Mac-ID \(CopyProtectionGuard.shortDeviceCode(productID: "com.diskslim.ai")))"
+                                : "Hardware Copy Protection active (Bound to Mac ID \(CopyProtectionGuard.shortDeviceCode(productID: "com.diskslim.ai")))"
+                        )
+                        .font(.system(size: 10.2, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    }
+
                     HStack(spacing: 8) {
                         tierComparisonBox(
                             title: "Pro Cleaner",
@@ -1289,8 +1302,10 @@ struct MainDashboardView: View {
                             .font(.system(size: 11.5, design: .monospaced))
 
                         Button(vm.lang == .de ? "Aktivieren" : "Activate") {
-                            licenseFeedback = vm.activateLicense(licenseInput)
-                            if vm.licenseState.isPaidPro { licenseInput = "" }
+                            Task {
+                                licenseFeedback = await vm.activateLicense(licenseInput)
+                                if vm.licenseState.isPaidPro { licenseInput = "" }
+                            }
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
@@ -1506,7 +1521,7 @@ struct MainDashboardView: View {
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11.5, design: .monospaced))
                 Button(vm.lang == .de ? "Aktivieren" : "Activate") {
-                    licenseFeedback = vm.activateLicense(licenseInput)
+                    Task { licenseFeedback = await vm.activateLicense(licenseInput) }
                 }
                 .disabled(licenseInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -1559,7 +1574,7 @@ struct MainDashboardView: View {
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11.5, design: .monospaced))
                 Button(vm.lang == .de ? "Freischalten" : "Unlock") {
-                    licenseFeedback = vm.activateLicense(licenseInput)
+                    Task { licenseFeedback = await vm.activateLicense(licenseInput) }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.indigo)

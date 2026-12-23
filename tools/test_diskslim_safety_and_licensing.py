@@ -39,7 +39,12 @@ class DiskSlimV110Tests(unittest.TestCase):
         forged_recovery_prefix = f"DSREC-{cleaner_body}"
 
         swift_src = (ROOT_DIR / "Sources/DiskSlimAI/Services/LicenseService.swift").read_text(encoding="utf-8")
-        self.assertIn(pub_hex, swift_src)
+        self.assertNotIn(pub_hex.lower(), swift_src.lower(), "Plaintext hex public key must NOT appear in source/binary!")
+
+        # Hardware-pinned license for MAC-AAA (`CopyProtectionGuard.shortDeviceCode` for `com.diskslim.ai` + `MAC-UUID-AAA`)
+        import hashlib as _hl
+        mac_a_hw_hash = _hl.sha256(b"mirkoleesch.seat.v1|com.diskslim.ai|MAC-UUID-AAA").hexdigest()[:12]
+        token_hw_pinned, _ = ds_lic.sign_diskslim_license("pinned@macuser.de", plan="pro_recovery", hw_code=mac_a_hw_hash)
 
         harness = f"""
 import Foundation
@@ -67,6 +72,15 @@ struct DiskSlimTestRunner {{
 
         check(LicenseService.verifyOfflineEd25519Token("{forged_cross_product}") == nil, "Cross-product spoof must fail")
         check(LicenseService.verifyOfflineEd25519Token("{forged_recovery_prefix}") == nil, "Wrapping pro_lifetime payload in DSREC- prefix must be rejected!")
+
+        // 1B. Hardware Copy-Protection: Cross-Mac Envelope Rejection & Hardware-Pinned Key Enforcement
+        let assembledHex = CopyProtectionGuard.assembledPublisherPublicKeyData().map {{ String(format: "%02x", $0) }}.joined()
+        check(assembledHex == "{pub_hex}", "XOR shard assembly must reconstruct exact publisher public key")
+        let sealedOnMacA = CopyProtectionGuard.sealStringForThisMachine("{token_ds_recovery}", slot: "license", productID: "com.diskslim.ai", overrideMachineUUID: "MAC-UUID-AAA")!
+        check(CopyProtectionGuard.unsealStringForThisMachine(sealedOnMacA, slot: "license", productID: "com.diskslim.ai", overrideMachineUUID: "MAC-UUID-AAA") == "{token_ds_recovery}", "Owner Mac must unseal its own license")
+        check(CopyProtectionGuard.unsealStringForThisMachine(sealedOnMacA, slot: "license", productID: "com.diskslim.ai", overrideMachineUUID: "MAC-UUID-BBB") == nil, "Cloning license envelope to another Mac MUST fail!")
+        check(LicenseService.verifyOfflineEd25519Token("{token_hw_pinned}", overrideMachineUUID: "MAC-UUID-AAA")?.isRecoveryUnlocked == true, "Hardware-pinned key must unlock on matching Mac")
+        check(LicenseService.verifyOfflineEd25519Token("{token_hw_pinned}", overrideMachineUUID: "MAC-UUID-BBB") == nil, "Hardware-pinned key MUST fail on any other Mac!")
 
         // 2. Ironclad Path Safety Guardrails (Home + External Volumes)
         let fakeHome = "/Users/testmac"
@@ -246,6 +260,7 @@ struct DiskSlimTestRunner {{
         src = ROOT_DIR / "Sources" / "DiskSlimAI"
         swift_files = [
             str(src / "Models" / "DiskModels.swift"),
+            str(src / "Utilities" / "CopyProtectionGuard.swift"),
             str(src / "Utilities" / "KeychainHelper.swift"),
             str(src / "Utilities" / "LocalizationService.swift"),
             str(src / "Services" / "LicenseService.swift"),
@@ -271,21 +286,26 @@ struct DiskSlimTestRunner {{
 
     def test_packaged_app_bundle_and_codesign(self) -> None:
         app_dir = ROOT_DIR / "dist" / "DiskSlim AI.app"
-        zip_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.1.0-macOS-arm64.zip"
-        sha_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.1.0-macOS-arm64.zip.sha256"
+        zip_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.1.1-macOS-arm64.zip"
+        sha_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.1.1-macOS-arm64.zip.sha256"
         self.assertTrue(app_dir.is_dir(), "dist/DiskSlim AI.app missing")
         self.assertTrue(zip_path.is_file(), "Release ZIP missing")
         self.assertTrue(sha_path.is_file(), "SHA256 missing")
 
         actual_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-        self.assertEqual(sha_path.read_text(encoding="utf-8").strip(), f"{actual_sha}  DiskSlim-AI-1.1.0-macOS-arm64.zip")
+        self.assertEqual(sha_path.read_text(encoding="utf-8").strip(), f"{actual_sha}  DiskSlim-AI-1.1.1-macOS-arm64.zip")
 
         with (app_dir / "Contents" / "Info.plist").open("rb") as fp:
             pl = plistlib.load(fp)
-        self.assertEqual(pl.get("CFBundleShortVersionString"), "1.1.0")
+        self.assertEqual(pl.get("CFBundleShortVersionString"), "1.1.1")
         self.assertEqual(pl.get("CFBundleIdentifier"), "com.diskslim.ai")
 
-        cs = subprocess.run(["/usr/bin/codesign", "-v", "--deep", str(app_dir)], capture_output=True, text=True)
+        # Verify Mach-O binary contains ZERO plaintext public key hex!
+        _, pub_hex = ds_lic.sign_diskslim_license("check@mac.de")
+        macho_bytes = (app_dir / "Contents" / "MacOS" / "DiskSlimAI").read_bytes()
+        self.assertNotIn(pub_hex.lower().encode("ascii"), macho_bytes.lower(), "Mach-O binary must NOT expose plaintext Ed25519 public key!")
+
+        cs = subprocess.run(["/usr/bin/codesign", "-v", "--deep", "--strict", str(app_dir)], capture_output=True, text=True)
         self.assertEqual(cs.returncode, 0, cs.stderr)
 
 

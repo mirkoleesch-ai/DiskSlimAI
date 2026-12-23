@@ -22,6 +22,7 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/DiskSlimAI"
 chmod +x "$APP_DIR/Contents/MacOS/DiskSlimAI"
+/usr/bin/strip -x "$APP_DIR/Contents/MacOS/DiskSlimAI"
 cp "$ROOT_DIR/Info.plist" "$APP_DIR/Contents/Info.plist"
 cp "$ROOT_DIR/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 
@@ -30,6 +31,6 @@ for loc in en de ja es fr zh-Hans pt ko; do
   printf '/* DiskSlim AI (%s) */\n"CFBundleDisplayName" = "DiskSlim AI";\n' "$loc" > "$APP_DIR/Contents/Resources/${loc}.lproj/InfoPlist.strings"
 done
 
-/usr/bin/codesign --force --deep --sign - "$APP_DIR"
+/usr/bin/codesign --force --deep --options runtime --sign - "$APP_DIR"
 /usr/bin/codesign -v --deep "$APP_DIR"
 echo "Built & signed: $APP_DIR"

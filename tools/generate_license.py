@@ -64,6 +64,7 @@ def sign_diskslim_license(
     plan: str = "pro_lifetime",
     bundle: bool = False,
     seats: int = 1,
+    hw_code: str | None = None,
 ) -> tuple[str, str]:
     seed = load_seed()
     is_recovery = plan in ("pro_recovery", "pro_team_recovery")
@@ -77,7 +78,7 @@ def sign_diskslim_license(
         product = "com.diskslim.ai"
         prefix = "DSPRO-"
 
-    payload = {
+    payload: dict[str, object] = {
         "v": 1,
         "product": product,
         "email": email.strip().lower(),
@@ -86,6 +87,8 @@ def sign_diskslim_license(
         "issued_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "expires_at": None,
     }
+    if hw_code and hw_code.strip():
+        payload["hw"] = hw_code.strip().replace("-", "").lower()
     msg = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     pub_hex, sig = _sign_via_swift(seed, msg)
     return f"{prefix}{_b64url(msg)}.{_b64url(sig)}", pub_hex
@@ -100,9 +103,12 @@ def main() -> int:
         choices=["pro_lifetime", "pro_team", "pro_recovery", "pro_team_recovery"],
     )
     ap.add_argument("--bundle", action="store_true", help="Issue MSBUN-… Mac Power-Suite Bundle key")
+    ap.add_argument("--hw-code", default="", help="Optional 12-char Mac Device Code (XXXX-XXXX-XXXX) to hardware-pin offline")
     args = ap.parse_args()
     seats = 3 if "team" in args.plan else 1
-    token, pub = sign_diskslim_license(args.email, plan=args.plan, bundle=args.bundle, seats=seats)
+    token, pub = sign_diskslim_license(
+        args.email, plan=args.plan, bundle=args.bundle, seats=seats, hw_code=args.hw_code or None
+    )
     print(json.dumps({"license_key": token, "public_key_hex": pub, "plan": args.plan, "bundle": args.bundle}, indent=2))
     return 0
 

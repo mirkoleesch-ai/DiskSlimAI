@@ -21,6 +21,7 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
     private var eventMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        CopyProtectionGuard.engageRuntimeAntiDebuggerIfPackaged()
         NSApp.setActivationPolicy(.accessory)
 
         setupPopover()

@@ -535,8 +535,8 @@ final class DiskSlimViewModel: ObservableObject {
 
     // MARK: - Licensing & External Links
 
-    func activateLicense(_ rawKey: String) -> String {
-        let res = LicenseService.activateLicenseKey(rawKey, freeBytesUsed: history.freeTierBytesUsed)
+    func activateLicense(_ rawKey: String) async -> String {
+        let res = await LicenseService.activateLicenseKeyAsync(rawKey, freeBytesUsed: history.freeTierBytesUsed)
         self.licenseState = res.state
         if res.ok {
             showProPaywallSheet = false
