@@ -3,4 +3,6 @@
 dist/
 .license_keys/
 data/
+__pycache__/
+*.pyc
 *.xcuserdata
