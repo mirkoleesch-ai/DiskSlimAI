@@ -2,6 +2,12 @@ import AppKit
 import Foundation
 import SwiftUI
 
+enum TopBarHealthTone: Sendable {
+    case optimal
+    case attention
+    case lowDisk
+}
+
 enum SidebarSection: String, CaseIterable, Identifiable {
     case overview
     case everydayMac
@@ -64,10 +70,17 @@ final class DiskSlimViewModel: ObservableObject {
     }() {
         didSet {
             UserDefaults.standard.set(languagePreference.rawValue, forKey: "ds_lang_pref")
+            notifyTopBar()
         }
     }
 
+    /// Callback invoked whenever top-bar status text, tone, or tooltip changes.
+    var onTopBarUpdate: ((TopBarHealthTone, String, String) -> Void)?
+    var onOpenDetachedWindow: (() -> Void)?
+
     private let executor = SafeCleanupExecutor()
+    private var volumeTimer: Timer?
+    private var didBootstrap = false
 
     var lang: AppLanguage {
         languagePreference.resolved()
@@ -89,6 +102,18 @@ final class DiskSlimViewModel: ObservableObject {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
+    func compactGB(_ bytes: Int64) -> String {
+        let gb = Double(bytes) / 1_000_000_000.0
+        if gb >= 100 {
+            return String(format: "%.0f GB", gb)
+        } else if gb >= 1.0 {
+            return String(format: "%.1f GB", gb)
+        } else {
+            let mb = max(1, Int(Double(bytes) / 1_000_000.0))
+            return "\(mb) MB"
+        }
+    }
+
     func bytes(for category: CleanupCategory) -> Int64 {
         items.filter { $0.category == category }.reduce(0) { $0 + $1.sizeBytes }
     }
@@ -98,11 +123,59 @@ final class DiskSlimViewModel: ObservableObject {
         return items.filter { $0.category == cat }
     }
 
-    func bootstrap() async {
-        let loaded = await executor.loadHistory()
-        self.history = loaded
-        self.licenseState = LicenseService.currentState(freeBytesUsed: loaded.freeTierBytesUsed)
-        await runDeepScan()
+    func startTopBarMonitoring() {
+        guard !didBootstrap else { return }
+        didBootstrap = true
+        notifyTopBar()
+
+        Task {
+            let loaded = await executor.loadHistory()
+            self.history = loaded
+            self.licenseState = LicenseService.currentState(freeBytesUsed: loaded.freeTierBytesUsed)
+            await runDeepScan()
+        }
+
+        // Feather-light volume free-space refresh every 60s (0.0% CPU — single statfs syscall)
+        volumeTimer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, !self.isScanning else { return }
+                self.volumeOverview = DiskScannerService.readBootVolumeOverview()
+                self.notifyTopBar()
+            }
+        }
+    }
+
+    func notifyTopBar() {
+        let freeWord = (lang == .de) ? "frei" : "free"
+        let freeCompact = compactGB(volumeOverview.availableBytes)
+        let reclaim = totalReclaimableBytes
+
+        let tone: TopBarHealthTone
+        if volumeOverview.availableBytes < 18_000_000_000 {
+            tone = .lowDisk
+        } else if reclaim >= 4_000_000_000 {
+            tone = .attention
+        } else {
+            tone = .optimal
+        }
+
+        let barText: String
+        if isScanning {
+            barText = " \(freeCompact) \(freeWord) • ⟳"
+        } else if reclaim >= 50_000_000 {
+            barText = " \(freeCompact) \(freeWord) • ♻︎ \(compactGB(reclaim))"
+        } else {
+            barText = " \(freeCompact) \(freeWord)"
+        }
+
+        let tip: String
+        if lang == .de {
+            tip = "DiskSlim AI — \(volumeOverview.formattedAvailable) frei auf \(volumeOverview.volumeName) • \(formattedBytes(reclaim)) sicher freigebbar"
+        } else {
+            tip = "DiskSlim AI — \(volumeOverview.formattedAvailable) free on \(volumeOverview.volumeName) • \(formattedBytes(reclaim)) safely reclaimable"
+        }
+
+        onTopBarUpdate?(tone, barText, tip)
     }
 
     func runDeepScan() async {
@@ -110,10 +183,13 @@ final class DiskSlimViewModel: ObservableObject {
         isScanning = true
         statusBanner = nil
         volumeOverview = DiskScannerService.readBootVolumeOverview()
+        notifyTopBar()
+
         let scanned = await DiskScannerService.performFullScan()
         self.items = scanned
         volumeOverview = DiskScannerService.readBootVolumeOverview()
         isScanning = false
+        notifyTopBar()
     }
 
     func toggleItem(_ itemID: String) {
@@ -137,7 +213,6 @@ final class DiskSlimViewModel: ObservableObject {
 
     func fitSelectionToRemainingFreeQuota() {
         var budget = licenseState.freeBytesRemaining
-        // Select largest safe items first that fit inside remaining 2.0 GB free allowance
         for idx in items.indices {
             if items[idx].safety != .manualOptIn && items[idx].sizeBytes <= budget && items[idx].sizeBytes > 0 {
                 items[idx].isSelected = true

@@ -3,62 +3,157 @@ import SwiftUI
 
 @main
 struct DiskSlimAIApp: App {
-    @StateObject private var vm = DiskSlimViewModel()
-    @Environment(\.openWindow) private var openWindow
+    @NSApplicationDelegateAdaptor(DiskSlimAppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        Window("DiskSlim AI", id: "main-window") {
-            MainDashboardView(vm: vm)
-                .frame(minWidth: 900, idealWidth: 980, minHeight: 610, idealHeight: 660)
-                .task {
-                    await vm.bootstrap()
-                }
+        Settings {
+            EmptyView()
         }
-        .defaultSize(width: 980, height: 660)
+    }
+}
 
-        MenuBarExtra {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Image(systemName: "externaldrive.fill.badge.checkmark")
-                        .foregroundStyle(.teal)
-                    Text("DiskSlim AI")
-                        .font(.system(size: 13, weight: .bold))
-                    Spacer()
-                    Text("\(vm.volumeOverview.formattedAvailable) free")
-                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.teal)
-                }
+@MainActor
+final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem?
+    private let popover = NSPopover()
+    private var detachedWindow: NSWindow?
+    private let viewModel = DiskSlimViewModel()
+    private var eventMonitor: Any?
 
-                if vm.totalReclaimableBytes > 0 {
-                    Text("\(vm.formattedBytes(vm.totalReclaimableBytes)) safely reclaimable")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
 
-                Divider()
+        setupPopover()
+        setupStatusItem()
 
-                Button(vm.lang == .de ? "DiskSlim AI Hauptfenster öffnen" : "Open DiskSlim AI Window") {
-                    NSApp.activate(ignoringOtherApps: true)
-                    openWindow(id: "main-window")
-                }
-
-                Button(L10n.tr("scan_now", lang: vm.lang)) {
-                    Task { await vm.runDeepScan() }
-                }
-
-                Divider()
-
-                Button(vm.lang == .de ? "Beenden" : "Quit DiskSlim AI") {
-                    NSApplication.shared.terminate(nil)
-                }
-            }
-            .padding(12)
-            .frame(width: 260)
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "internaldrive")
-                Text(vm.volumeOverview.formattedAvailable)
-            }
+        viewModel.onTopBarUpdate = { [weak self] tone, liveText, tooltip in
+            self?.updateStatusButton(tone: tone, liveText: liveText, tooltip: tooltip)
         }
+        viewModel.onOpenDetachedWindow = { [weak self] in
+            self?.openDetachedDesktopWindow()
+        }
+
+        viewModel.startTopBarMonitoring()
+
+        // Close popover cleanly when clicking outside
+        eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            guard let self, self.popover.isShown else { return }
+            self.popover.performClose(nil)
+        }
+
+        // Open the top-bar popover automatically right after launch so double-clicking the Desktop app gives instant visual feedback!
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self, !self.popover.isShown else { return }
+            self.showPopover()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showPopover()
+        return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if let monitor = eventMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+    }
+
+    private func setupPopover() {
+        popover.contentSize = NSSize(width: 650, height: 670)
+        popover.behavior = .transient
+        popover.animates = true
+        popover.contentViewController = NSHostingController(
+            rootView: MainDashboardView(vm: viewModel, isPopoverMode: true)
+                .frame(width: 650, height: 670)
+        )
+    }
+
+    private func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            button.imagePosition = .imageLeading
+            button.target = self
+            button.action = #selector(togglePopover(_:))
+            button.toolTip = "DiskSlim AI — Apple Silicon & KI-Speicherplatz-Retter"
+        }
+        self.statusItem = item
+        updateStatusButton(tone: .optimal, liveText: " …", tooltip: "DiskSlim AI")
+    }
+
+    private func updateStatusButton(tone: TopBarHealthTone, liveText: String, tooltip: String) {
+        guard let button = statusItem?.button else { return }
+        button.toolTip = tooltip
+
+        let nsColor: NSColor
+        let symbolName: String
+        switch tone {
+        case .optimal:
+            nsColor = .systemTeal
+            symbolName = "externaldrive.fill.badge.checkmark"
+        case .attention:
+            nsColor = .systemOrange
+            symbolName = "externaldrive.fill.badge.plus"
+        case .lowDisk:
+            nsColor = .systemRed
+            symbolName = "externaldrive.fill.trianglebadge.exclamationmark"
+        }
+
+        let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13.5, weight: .semibold)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [nsColor]))
+
+        if let baseImage = NSImage(systemSymbolName: symbolName, accessibilityDescription: "DiskSlim AI"),
+           let configured = baseImage.withSymbolConfiguration(symbolConfig) {
+            configured.isTemplate = false
+            button.image = configured
+        }
+
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11.0, weight: .medium)
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: NSColor.labelColor,
+        ]
+        button.attributedTitle = NSAttributedString(string: liveText, attributes: attrs)
+    }
+
+    private func showPopover() {
+        guard let button = statusItem?.button else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        if !popover.isShown {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        }
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    @objc private func togglePopover(_ sender: AnyObject?) {
+        if popover.isShown {
+            popover.performClose(sender)
+        } else {
+            showPopover()
+        }
+    }
+
+    private func openDetachedDesktopWindow() {
+        if popover.isShown {
+            popover.performClose(nil)
+        }
+        if let win = detachedWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            win.makeKeyAndOrderFront(nil)
+            return
+        }
+        let hosting = NSHostingController(
+            rootView: MainDashboardView(vm: viewModel, isPopoverMode: false)
+                .frame(minWidth: 760, idealWidth: 880, minHeight: 620, idealHeight: 680)
+        )
+        let win = NSWindow(contentViewController: hosting)
+        win.title = "DiskSlim AI — Apple Silicon & AI Storage Saver"
+        win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        win.setContentSize(NSSize(width: 880, height: 680))
+        win.center()
+        win.isReleasedWhenClosed = false
+        self.detachedWindow = win
+        NSApp.activate(ignoringOtherApps: true)
+        win.makeKeyAndOrderFront(nil)
     }
 }

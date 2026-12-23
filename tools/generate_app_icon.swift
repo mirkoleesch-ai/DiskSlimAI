@@ -6,15 +6,60 @@ import ImageIO
 import UniformTypeIdentifiers
 
 let projectDir = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : FileManager.default.currentDirectoryPath)
-let iconsetDir = URL(fileURLWithPath: "/tmp/DiskSlimAppIcon.iconset")
-try? FileManager.default.removeItem(at: iconsetDir)
-try FileManager.default.createDirectory(at: iconsetDir, withIntermediateDirectories: true)
+let srcURL = projectDir.appendingPathComponent("AppIconSource.jpg")
 
-func col(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1.0) -> NSColor {
-    NSColor(srgbRed: r / 255.0, green: g / 255.0, blue: b / 255.0, alpha: a)
+guard let imgSrc = CGImageSourceCreateWithURL(srcURL as CFURL, nil),
+      let rawCG = CGImageSourceCreateImageAtIndex(imgSrc, 0, nil) else {
+    fputs("Missing AppIconSource.jpg\n", stderr)
+    exit(1)
 }
 
-func renderIcon(px: Int) -> CGImage {
+// Auto-detect exact bounding box of the bright brushed-titanium squircle rim against the dark grey ~45/255 margin
+let sw = rawCG.width
+let sh = rawCG.height
+var rawPixels = [UInt8](repeating: 0, count: sw * sh * 4)
+let space = CGColorSpaceCreateDeviceRGB()
+let scanCtx = CGContext(
+    data: &rawPixels, width: sw, height: sh, bitsPerComponent: 8, bytesPerRow: sw * 4,
+    space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+)!
+scanCtx.draw(rawCG, in: CGRect(x: 0, y: 0, width: sw, height: sh))
+
+func lumAt(_ x: Int, _ y: Int) -> Int {
+    let i = (y * sw + x) * 4
+    return (Int(rawPixels[i]) + Int(rawPixels[i + 1]) + Int(rawPixels[i + 2])) / 3
+}
+
+let midX = sw / 2
+let midY = sh / 2
+var leftEdge = 0
+for x in 0..<midX {
+    if lumAt(x, midY) > 105 { leftEdge = x; break }
+}
+var rightEdge = sw - 1
+for x in stride(from: sw - 1, through: midX, by: -1) {
+    if lumAt(x, midY) > 105 { rightEdge = x; break }
+}
+var topEdge = 0
+for y in 0..<midY {
+    if lumAt(midX, y) > 105 { topEdge = y; break }
+}
+var bottomEdge = sh - 1
+for y in stride(from: sh - 1, through: midY, by: -1) {
+    if lumAt(midX, y) > 105 { bottomEdge = y; break }
+}
+
+print("Detected squircle bounds in \(sw)x\(sh): L=\(leftEdge) R=\(rightEdge) T=\(topEdge) B=\(bottomEdge)")
+
+let cropRect = CGRect(
+    x: leftEdge,
+    y: topEdge,
+    width: max(100, rightEdge - leftEdge + 1),
+    height: max(100, bottomEdge - topEdge + 1)
+)
+let croppedSquircle = rawCG.cropping(to: cropRect) ?? rawCG
+
+func renderMacIcon(px: Int) -> CGImage {
     let s = CGFloat(px)
     let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px,
@@ -25,58 +70,41 @@ func renderIcon(px: Int) -> CGImage {
     let ctx = NSGraphicsContext(bitmapImageRep: rep)!
     NSGraphicsContext.current = ctx
     let cg = ctx.cgContext
-    let space = CGColorSpaceCreateDeviceRGB()
 
-    let pad = s * 0.08
-    let rect = NSRect(x: pad, y: pad, width: s - pad * 2, height: s - pad * 2)
-    let squircle = NSBezierPath(roundedRect: rect, xRadius: s * 0.21, yRadius: s * 0.21)
+    // Clear 100% transparent background
+    cg.clear(CGRect(x: 0, y: 0, width: s, height: s))
+
+    // Standard Apple macOS Sequoia HIG squircle proportion (824 / 1024 = 80.5% body + 22.5% corner radius)
+    let bodySize = s * 0.824
+    let offset = (s - bodySize) / 2.0
+    let bodyRect = NSRect(x: offset, y: offset + s * 0.006, width: bodySize, height: bodySize)
+    let cornerRad = bodySize * 0.228
+
+    // Native macOS ambient drop shadow outside squircle
     cg.saveGState()
-    squircle.addClip()
-
-    if let bg = CGGradient(colorsSpace: space, colors: [col(13, 24, 44).cgColor, col(7, 12, 24).cgColor] as CFArray, locations: [0.0, 1.0]) {
-        cg.drawLinearGradient(bg, start: CGPoint(x: s * 0.2, y: s * 0.9), end: CGPoint(x: s * 0.8, y: s * 0.1), options: [])
-    }
-    if let glow = CGGradient(colorsSpace: space, colors: [col(45, 212, 191, 0.42).cgColor, col(59, 130, 246, 0.0).cgColor] as CFArray, locations: [0.0, 1.0]) {
-        cg.drawRadialGradient(glow, startCenter: CGPoint(x: s * 0.5, y: s * 0.55), startRadius: 0, endCenter: CGPoint(x: s * 0.5, y: s * 0.55), endRadius: s * 0.46, options: [.drawsBeforeStartLocation])
-    }
+    cg.setShadow(offset: CGSize(width: 0, height: -s * 0.018), blur: s * 0.038, color: NSColor(calibratedWhite: 0, alpha: 0.42).cgColor)
+    let shadowPath = NSBezierPath(roundedRect: bodyRect, xRadius: cornerRad, yRadius: cornerRad)
+    NSColor.black.setFill()
+    shadowPath.fill()
     cg.restoreGState()
 
-    col(45, 212, 191, 0.55).setStroke()
-    squircle.lineWidth = max(1.0, s * 0.018)
-    squircle.stroke()
-
-    // Sleek SSD body
-    let driveRect = NSRect(x: s * 0.24, y: s * 0.26, width: s * 0.52, height: s * 0.48)
-    let drivePath = NSBezierPath(roundedRect: driveRect, xRadius: s * 0.09, yRadius: s * 0.09)
-    col(22, 34, 56, 0.95).setFill()
-    drivePath.fill()
-    col(96, 165, 250, 0.85).setStroke()
-    drivePath.lineWidth = max(1.0, s * 0.022)
-    drivePath.stroke()
-
-    // Glowing storage gauge ring inside SSD
-    let ringCenter = NSPoint(x: s * 0.50, y: s * 0.52)
-    let ringRad = s * 0.135
-    let track = NSBezierPath()
-    track.appendArc(withCenter: ringCenter, radius: ringRad, startAngle: 0, endAngle: 360)
-    col(255, 255, 255, 0.12).setStroke()
-    track.lineWidth = max(1.5, s * 0.042)
-    track.stroke()
-
-    let arc = NSBezierPath()
-    arc.appendArc(withCenter: ringCenter, radius: ringRad, startAngle: 90, endAngle: -165, clockwise: true)
-    col(52, 211, 153).setStroke()
-    arc.lineWidth = max(1.5, s * 0.045)
-    arc.lineCapStyle = .round
-    arc.stroke()
-
-    // Bottom SSD activity LED bar
-    let led = NSBezierPath(roundedRect: NSRect(x: s * 0.36, y: s * 0.31, width: s * 0.28, height: s * 0.035), xRadius: s * 0.018, yRadius: s * 0.018)
-    col(52, 211, 153).setFill()
-    led.fill()
+    // Clip strictly to smooth rounded squircle so outer dark margin becomes 100% transparent!
+    cg.saveGState()
+    let clipPath = NSBezierPath(roundedRect: bodyRect, xRadius: cornerRad, yRadius: cornerRad)
+    clipPath.addClip()
+    cg.interpolationQuality = .high
+    cg.draw(croppedSquircle, in: bodyRect)
+    cg.restoreGState()
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.cgImage!
+}
+
+// Save a 512px PNG preview to verify transparent squircle crop visually
+let previewURL = URL(fileURLWithPath: "/tmp/diskslim_icon_preview.png")
+if let pDest = CGImageDestinationCreateWithURL(previewURL as CFURL, UTType.png.identifier as CFString, 1, nil) {
+    CGImageDestinationAddImage(pDest, renderMacIcon(px: 512), nil)
+    CGImageDestinationFinalize(pDest)
 }
 
 let outICNS = projectDir.appendingPathComponent("AppIcon.icns")
@@ -85,10 +113,10 @@ guard let icnsDest = CGImageDestinationCreateWithURL(outICNS as CFURL, "com.appl
     exit(1)
 }
 for px in [1024, 512, 256, 128] {
-    CGImageDestinationAddImage(icnsDest, renderIcon(px: px), nil)
+    CGImageDestinationAddImage(icnsDest, renderMacIcon(px: px), nil)
 }
 if !CGImageDestinationFinalize(icnsDest) {
     fputs("Finalize icns failed\n", stderr)
     exit(1)
 }
-print("Generated \(outICNS.path)")
+print("Generated high-craft 3D \(outICNS.path)")
