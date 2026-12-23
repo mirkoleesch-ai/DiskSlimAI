@@ -19,6 +19,7 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
     private var detachedWindow: NSWindow?
     private let viewModel = DiskSlimViewModel()
     private var eventMonitor: Any?
+    private var forceIconOnlyForNotch = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         CopyProtectionGuard.engageRuntimeAntiDebuggerIfPackaged()
@@ -36,21 +37,25 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
 
         viewModel.startTopBarMonitoring()
 
-        // Close popover cleanly when clicking outside (unless a system file panel is active)
+        // Close popover cleanly when clicking outside (unless a modal file picker is open)
         eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             guard let self, self.popover.isShown, NSApp.modalWindow == nil else { return }
             self.popover.performClose(nil)
         }
 
-        // Open the top-bar popover automatically right after launch so double-clicking the Desktop app gives instant visual feedback!
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            guard let self, !self.popover.isShown else { return }
-            self.showPopover()
+        // Verify Notch visibility & give instant visual feedback right after launch
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.40) { [weak self] in
+            guard let self else { return }
+            self.verifyNotchVisibilityAndShowInitialUI()
         }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showPopover()
+        if isStatusButtonVisibleInMenuBar() {
+            showPopover()
+        } else {
+            openDetachedDesktopWindow()
+        }
         return true
     }
 
@@ -72,6 +77,8 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.autosaveName = "DiskSlimAITopBarItemV2"
+        item.isVisible = true
         if let button = item.button {
             button.imagePosition = .imageLeading
             button.target = self
@@ -80,6 +87,49 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
         }
         self.statusItem = item
         updateStatusButton(tone: .optimal, liveText: " …", tooltip: "DiskSlim AI")
+    }
+
+    /// Checks whether macOS WindowServer actually renders our `NSStatusItem` visibly to the right of any MacBook Camera Notch.
+    private func isStatusButtonVisibleInMenuBar() -> Bool {
+        guard let button = statusItem?.button,
+              let win = button.window else { return false }
+        if !win.occlusionState.contains(.visible) {
+            return false
+        }
+        let frame = win.frame
+        if frame.width <= 1 || frame.origin.x <= 0 {
+            return false
+        }
+        if let screen = win.screen ?? NSScreen.main,
+           screen.safeAreaInsets.top > 0,
+           let rightArea = screen.auxiliaryTopRightArea {
+            // Must sit strictly inside the visible right-of-notch menu bar region!
+            if frame.minX < rightArea.minX - 2 {
+                return false
+            }
+        }
+        return true
+    }
+
+    private func verifyNotchVisibilityAndShowInitialUI() {
+        if !isStatusButtonVisibleInMenuBar() && !forceIconOnlyForNotch {
+            // Step 1: Compact text collided with MacBook Camera Notch -> auto-shrink to slim 22px icon so it fits in top bar!
+            forceIconOnlyForNotch = true
+            viewModel.notifyTopBar()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) { [weak self] in
+                guard let self else { return }
+                if self.isStatusButtonVisibleInMenuBar() {
+                    self.showPopover()
+                } else {
+                    // Top bar is 100% full right up to the notch -> open Desktop Window so user sees DiskSlim AI immediately!
+                    self.openDetachedDesktopWindow()
+                }
+            }
+        } else if isStatusButtonVisibleInMenuBar() {
+            showPopover()
+        } else {
+            openDetachedDesktopWindow()
+        }
     }
 
     private func updateStatusButton(tone: TopBarHealthTone, liveText: String, tooltip: String) {
@@ -91,7 +141,7 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
         switch tone {
         case .optimal:
             nsColor = .systemTeal
-            symbolName = "externaldrive.fill.badge.checkmark"
+            symbolName = "internaldrive.fill"
         case .attention:
             nsColor = .systemOrange
             symbolName = "externaldrive.fill.badge.plus"
@@ -100,7 +150,7 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
             symbolName = "externaldrive.fill.trianglebadge.exclamationmark"
         }
 
-        let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13.5, weight: .semibold)
+        let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13.0, weight: .semibold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [nsColor]))
 
         if let baseImage = NSImage(systemSymbolName: symbolName, accessibilityDescription: "DiskSlim AI"),
@@ -109,16 +159,34 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
             button.image = configured
         }
 
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 11.0, weight: .medium)
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: NSColor.labelColor,
-        ]
-        button.attributedTitle = NSAttributedString(string: liveText, attributes: attrs)
+        if forceIconOnlyForNotch {
+            button.title = ""
+            button.imagePosition = .imageOnly
+        } else {
+            button.imagePosition = .imageLeading
+            let font = NSFont.monospacedDigitSystemFont(ofSize: 11.0, weight: .semibold)
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: font,
+                .foregroundColor: NSColor.labelColor,
+            ]
+            button.attributedTitle = NSAttributedString(string: liveText, attributes: attrs)
+
+            // Re-check after layout in case dynamic width pushed item behind MacBook notch
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                guard let self, !self.forceIconOnlyForNotch else { return }
+                if !self.isStatusButtonVisibleInMenuBar() {
+                    self.forceIconOnlyForNotch = true
+                    self.updateStatusButton(tone: tone, liveText: liveText, tooltip: tooltip)
+                }
+            }
+        }
     }
 
     private func showPopover() {
-        guard let button = statusItem?.button else { return }
+        guard let button = statusItem?.button, isStatusButtonVisibleInMenuBar() else {
+            openDetachedDesktopWindow()
+            return
+        }
         NSApp.activate(ignoringOtherApps: true)
         if !popover.isShown {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -145,10 +213,10 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
         }
         let hosting = NSHostingController(
             rootView: MainDashboardView(vm: viewModel, isPopoverMode: false)
-                .frame(minWidth: 820, idealWidth: 940, minHeight: 650, idealHeight: 720)
+                .frame(minWidth: 820, idealWidth: 940, minHeight: 660, idealHeight: 720)
         )
         let win = NSWindow(contentViewController: hosting)
-        win.title = "DiskSlim AI v1.1 — Storage Cleaner, MacGuardian Co-Pilot & Data Recovery"
+        win.title = "DiskSlim AI v1.2 — Storage Cleaner, MacGuardian Co-Pilot & Data Recovery"
         win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         win.setContentSize(NSSize(width: 940, height: 720))
         win.center()

@@ -126,6 +126,27 @@ struct MainDashboardView: View {
                             ? "MacGuardian AI erkannt & gekoppelt — Klicken zum Öffnen"
                             : "MacGuardian AI für Echtzeit-Gefahrenschutz herunterladen"
                     )
+
+                    Button {
+                        vm.openFullDiskAccessSettings()
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: vm.hasFullDiskAccess ? "externaldrive.fill.badge.checkmark" : "lock.open.trianglebadge.exclamationmark")
+                                .font(.system(size: 9, weight: .bold))
+                            Text(vm.hasFullDiskAccess ? (vm.lang == .de ? "Vollzugriff ✓" : "Full Disk ✓") : (vm.lang == .de ? "Vollzugriff geben" : "Grant Access"))
+                                .font(.system(size: 9, weight: .bold, design: .rounded))
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background((vm.hasFullDiskAccess ? Color.teal : Color.orange).opacity(0.16), in: Capsule())
+                        .foregroundStyle(vm.hasFullDiskAccess ? .teal : .orange)
+                    }
+                    .buttonStyle(.plain)
+                    .help(
+                        vm.hasFullDiskAccess
+                            ? "macOS Festplattenvollzugriff ist aktiv (Safari, Cookies & Papierkorb lesbar)"
+                            : "Klicken, um DiskSlim AI in den macOS-Systemeinstellungen Festplattenvollzugriff zu geben"
+                    )
                 }
 
                 Text("\(vm.volumeOverview.formattedAvailable) \(vm.lang == .de ? "frei auf" : "free on") \(vm.volumeOverview.volumeName)")
@@ -209,11 +230,13 @@ struct MainDashboardView: View {
 
     private var headerPlanBadge: String {
         if vm.licenseState.isRecoveryUnlocked {
-            return "PRO + RECOVERY"
+            return "PRO + RECOVERY ✓"
         } else if vm.licenseState.isPaidPro {
-            return "PRO CLEANER"
+            return "PRO CLEANER ✓"
+        } else if vm.licenseState.isTrialExpired {
+            return "TRIAL ENDED"
         } else {
-            return "2 GB FREE"
+            return "\(vm.licenseState.trialDaysRemaining)D FREE TRIAL"
         }
     }
 
@@ -311,7 +334,9 @@ struct MainDashboardView: View {
                             ? (vm.lang == .de ? "Pro + Recovery aktiv ✓" : "Pro + Recovery active ✓")
                             : (vm.licenseState.isPaidPro
                                 ? (vm.lang == .de ? "Pro Cleaner aktiv ✓" : "Pro Cleaner active ✓")
-                                : (vm.lang == .de ? "von 2,0 GB gratis übrig" : "of 2.0 GB free quota left")),
+                                : (vm.licenseState.isTrialExpired
+                                    ? (vm.lang == .de ? "5-Tage-Trial beendet (Nur Vorschau)" : "5-day trial ended (Read-Only)")
+                                    : (vm.lang == .de ? "\(vm.licenseState.trialDaysRemaining)T Trial (Basis-Caches ≤ 2 GB)" : "\(vm.licenseState.trialDaysRemaining)d Trial (Basic Caches ≤ 2 GB)"))),
                         tint: vm.licenseState.isPaidPro ? .mint : .purple
                     )
                 }
@@ -509,6 +534,7 @@ struct MainDashboardView: View {
     private func categoryOverviewCard(_ cat: CleanupCategory, tint: Color) -> some View {
         let catItems = vm.items.filter { $0.category == cat }
         let catBytes = catItems.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        let lockedInTrial = !vm.licenseState.canCleanCategory(cat)
 
         return Button {
             vm.openCategoryInCleaner(cat)
@@ -521,6 +547,14 @@ struct MainDashboardView: View {
                     Text(cat.localizedTitle(lang: vm.lang))
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .lineLimit(1)
+                    if lockedInTrial {
+                        Text("🔒 PRO")
+                            .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Color.orange.opacity(0.18), in: Capsule())
+                            .foregroundStyle(.orange)
+                    }
                     Spacer()
                     Text(vm.formattedBytes(catBytes))
                         .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
@@ -1492,9 +1526,10 @@ struct MainDashboardView: View {
                     )
                     .font(.system(size: 14.5, weight: .bold))
                     Text(
-                        vm.lang == .de
-                            ? "Deine Auswahl (\(vm.formattedBytes(vm.selectedBytes))) überschreitet dein verbleibendes 2,0-GB-Gratiskontingent (\(vm.licenseState.formattedFreeRemaining))."
-                            : "Your selection (\(vm.formattedBytes(vm.selectedBytes))) exceeds your remaining 2.0 GB free starter quota (\(vm.licenseState.formattedFreeRemaining))."
+                        vm.paywallReasonOverride
+                            ?? (vm.lang == .de
+                                ? "Deine Auswahl (\(vm.formattedBytes(vm.selectedBytes))) überschreitet dein eingeschränktes 5-Tage-Trial-Kontingent (\(vm.licenseState.formattedFreeRemaining) für Alltags- & Browser-Caches)."
+                                : "Your selection (\(vm.formattedBytes(vm.selectedBytes))) exceeds your restricted 5-day trial allowance (\(vm.licenseState.formattedFreeRemaining) for Everyday & Browser Caches).")
                     )
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)

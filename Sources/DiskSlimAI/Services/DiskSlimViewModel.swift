@@ -40,8 +40,10 @@ final class DiskSlimViewModel: ObservableObject {
     @Published var isScanning: Bool = false
     @Published var isCleaning: Bool = false
 
-    // MacGuardian AI Ecosystem Cooperation State
+    // MacGuardian AI Ecosystem Cooperation & macOS Full Disk Access (`Festplattenvollzugriff`) State
     @Published var macGuardianStatus: MacGuardianCoopStatus = MacGuardianBridgeService.detectStatus()
+    @Published var hasFullDiskAccess: Bool = false
+    @Published var paywallReasonOverride: String? = nil
 
     // Intelligent Search State
     @Published var smartSearchQuery: String = ""
@@ -144,6 +146,7 @@ final class DiskSlimViewModel: ObservableObject {
         guard !didBootstrap else { return }
         didBootstrap = true
         refreshMacGuardianCoop()
+        refreshFullDiskAccessStatus()
         refreshExternalVolumes()
         notifyTopBar()
 
@@ -159,6 +162,7 @@ final class DiskSlimViewModel: ObservableObject {
                 guard let self, !self.isScanning else { return }
                 self.volumeOverview = DiskScannerService.readBootVolumeOverview()
                 self.refreshMacGuardianCoop()
+                self.refreshFullDiskAccessStatus()
                 self.refreshExternalVolumes()
                 self.notifyTopBar()
             }
@@ -167,6 +171,23 @@ final class DiskSlimViewModel: ObservableObject {
 
     func refreshMacGuardianCoop() {
         self.macGuardianStatus = MacGuardianBridgeService.detectStatus()
+    }
+
+    /// Probes macOS TCC protected directories (`~/Library/Safari` & `~/.Trash`) to check Full Disk Access.
+    func refreshFullDiskAccessStatus() {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        let safariDir = home.appendingPathComponent("Library/Safari")
+        let trashDir = home.appendingPathComponent(".Trash")
+        let canReadSafari = (try? fm.contentsOfDirectory(atPath: safariDir.path)) != nil
+        let canReadTrash = (try? fm.contentsOfDirectory(atPath: trashDir.path)) != nil
+        self.hasFullDiskAccess = canReadSafari || canReadTrash
+    }
+
+    func openFullDiskAccessSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func handleMacGuardianAction() {
@@ -182,8 +203,7 @@ final class DiskSlimViewModel: ObservableObject {
     }
 
     func notifyTopBar() {
-        let freeWord = (lang == .de) ? "frei" : "free"
-        let freeCompact = compactGB(volumeOverview.availableBytes)
+        let freeG = Int((Double(volumeOverview.availableBytes) / 1_000_000_000.0).rounded())
         let reclaim = totalReclaimableBytes
 
         let tone: TopBarHealthTone
@@ -195,18 +215,20 @@ final class DiskSlimViewModel: ObservableObject {
             tone = .optimal
         }
 
-        let shieldTag = macGuardianStatus.isInstalled ? "🛡️ " : ""
+        // Notch-Safe Ultra-Compact Top-Bar Label (~48px wide so MacBook Pro Camera Notch NEVER hides DiskSlim AI!)
         let barText: String
         if isScanning {
-            barText = " \(shieldTag)\(freeCompact) \(freeWord) • ⟳"
-        } else if reclaim >= 50_000_000 {
-            barText = " \(shieldTag)\(freeCompact) \(freeWord) • ♻︎ \(compactGB(reclaim))"
+            barText = " \(freeG)G•⟳"
+        } else if reclaim >= 100_000_000 {
+            let recG = Double(reclaim) / 1_000_000_000.0
+            let recShort = recG >= 1.0 ? String(format: "%.0fG", recG) : "\(max(1, Int(Double(reclaim) / 1_000_000.0)))M"
+            barText = " \(freeG)G•\(recShort)"
         } else {
-            barText = " \(shieldTag)\(freeCompact) \(freeWord)"
+            barText = " \(freeG)G"
         }
 
         let coopNote = macGuardianStatus.isInstalled
-            ? (lang == .de ? " • MacGuardian AI aktiv verbunden" : " • MacGuardian AI Co-Pilot active")
+            ? (lang == .de ? " • 🛡️ MacGuardian AI aktiv" : " • 🛡️ MacGuardian AI active")
             : ""
         let tip: String
         if lang == .de {
@@ -222,12 +244,22 @@ final class DiskSlimViewModel: ObservableObject {
         guard !isScanning else { return }
         isScanning = true
         refreshMacGuardianCoop()
+        refreshFullDiskAccessStatus()
         refreshExternalVolumes()
         volumeOverview = DiskScannerService.readBootVolumeOverview()
         notifyTopBar()
 
         let scanned = await DiskScannerService.performFullScan()
-        self.items = scanned
+        // In Restricted 5-Day Free Trial, only pre-select categories permitted in Trial (`everydayMac` & `cookiesAndBrowser` safe caches)
+        let adjusted = scanned.map { item -> ReclaimableItem in
+            if !self.licenseState.isPaidPro && !self.licenseState.canCleanCategory(item.category) {
+                var copy = item
+                copy.isSelected = false
+                return copy
+            }
+            return item
+        }
+        self.items = adjusted
         volumeOverview = DiskScannerService.readBootVolumeOverview()
         isScanning = false
         notifyTopBar()
@@ -248,6 +280,10 @@ final class DiskSlimViewModel: ObservableObject {
     func selectRecommended(in category: CleanupCategory?) {
         for idx in items.indices {
             if let category, items[idx].category != category { continue }
+            if !licenseState.isPaidPro && !licenseState.canCleanCategory(items[idx].category) {
+                items[idx].isSelected = false
+                continue
+            }
             // Login cookies (`.manualOptIn`) are NEVER auto-selected by "Select Recommended"!
             items[idx].isSelected = (items[idx].safety == .safeCache || items[idx].category == .duplicates)
         }
@@ -263,7 +299,8 @@ final class DiskSlimViewModel: ObservableObject {
     func fitSelectionToRemainingFreeQuota() {
         var budget = licenseState.freeBytesRemaining
         for idx in items.indices {
-            if items[idx].safety != .manualOptIn && items[idx].sizeBytes <= budget && items[idx].sizeBytes > 0 {
+            let allowedInTrial = licenseState.canCleanCategory(items[idx].category)
+            if allowedInTrial && items[idx].safety != .manualOptIn && items[idx].sizeBytes <= budget && items[idx].sizeBytes > 0 {
                 items[idx].isSelected = true
                 budget -= items[idx].sizeBytes
             } else {
@@ -274,9 +311,27 @@ final class DiskSlimViewModel: ObservableObject {
 
     func requestMoveSelectedToTrash() {
         guard selectedCount > 0 else { return }
-        if !licenseState.isPaidPro && selectedBytes > licenseState.freeBytesRemaining {
-            showProPaywallSheet = true
-            return
+        if !licenseState.isPaidPro {
+            if licenseState.isTrialExpired {
+                paywallReasonOverride = lang == .de
+                    ? "Dein 5-Tage-Testzeitraum ist abgelaufen. Schalte DiskSlim AI Pro Cleaner (19 € Einmalkauf) für unbegrenzte Bereinigung frei."
+                    : "Your 5-day trial has ended. Unlock DiskSlim AI Pro Cleaner (€19 one-time) for unlimited cleanup."
+                showProPaywallSheet = true
+                return
+            }
+            let hasLockedCat = items.contains { $0.isSelected && !licenseState.canCleanCategory($0.category) }
+            if hasLockedCat {
+                paywallReasonOverride = lang == .de
+                    ? "Im kostenlosen 5-Tage-Trial sind Alltags- & Browser-Caches (bis 2,0 GB) freigeschaltet. KI-Modelle (Ollama/HF), Xcode/Dev-Caches & SHA-256-Duplikate erfordern DiskSlim AI Pro (19 €)."
+                    : "The 5-day trial includes Everyday & Browser Caches (up to 2.0 GB). Cleaning AI Models, Xcode/Dev Bloat & SHA-256 Duplicates requires DiskSlim AI Pro (€19)."
+                showProPaywallSheet = true
+                return
+            }
+            if selectedBytes > licenseState.freeBytesRemaining {
+                paywallReasonOverride = nil
+                showProPaywallSheet = true
+                return
+            }
         }
         showTrashConfirmation = true
     }
@@ -287,7 +342,7 @@ final class DiskSlimViewModel: ObservableObject {
         let snapshot = items
         let outcome = await executor.moveSelectedItemsToTrash(
             snapshot,
-            isProUnlocked: licenseState.isPaidPro
+            licenseState: licenseState
         )
         isCleaning = false
 
@@ -346,11 +401,14 @@ final class DiskSlimViewModel: ObservableObject {
             isSelected: true,
             duplicateGroupHash: nil
         )
-        if !licenseState.isPaidPro && single.sizeBytes > licenseState.freeBytesRemaining {
+        if !licenseState.isPaidPro {
+            paywallReasonOverride = lang == .de
+                ? "Direktes Löschen aus der intelligenten Tiefensuche ist eine Pro-Cleaner-Funktion (19 €)."
+                : "Direct cleanup from Smart Deep Search requires DiskSlim AI Pro (€19)."
             showProPaywallSheet = true
             return
         }
-        let outcome = await executor.moveSelectedItemsToTrash([single], isProUnlocked: licenseState.isPaidPro)
+        let outcome = await executor.moveSelectedItemsToTrash([single], licenseState: licenseState)
         if outcome.hitFreeQuotaPaywall {
             showProPaywallSheet = true
             return
@@ -441,14 +499,20 @@ final class DiskSlimViewModel: ObservableObject {
         guard let rep = externalReport else { return }
         let selected = rep.reclaimableItems.filter(\.isSelected)
         guard !selected.isEmpty else { return }
-        let reqBytes = selected.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        if !licenseState.isPaidPro && reqBytes > licenseState.freeBytesRemaining {
+        if !licenseState.isPaidPro {
+            paywallReasonOverride = lang == .de
+                ? "Im 5-Tage-Trial ist die MacGuardian-Sicherheitsprüfung für externe Laufwerke kostenlos. Die 1-Klick-Speicherbereinigung externer Festplatten erfordert DiskSlim AI Pro (19 €)."
+                : "External drive threat screening is free in the 5-day trial. Cleaning external drives requires DiskSlim AI Pro (€19)."
             showProPaywallSheet = true
             return
         }
 
         isCleaning = true
-        let outcome = await executor.moveSelectedItemsToTrash(selected, isProUnlocked: licenseState.isPaidPro)
+        let outcome = await executor.moveSelectedItemsToTrash(
+            selected,
+            licenseState: licenseState,
+            isExternalDriveCleanup: true
+        )
         isCleaning = false
         if outcome.hitFreeQuotaPaywall {
             showProPaywallSheet = true

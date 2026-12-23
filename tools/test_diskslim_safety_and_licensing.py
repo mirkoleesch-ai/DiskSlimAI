@@ -222,13 +222,36 @@ struct DiskSlimTestRunner {{
 
         let recoveryOutDir = mockHome.appendingPathComponent("RecoveredOut", isDirectory: true)
 
-        // Gate Check A: Free user blocked
+        // Gate Check A: Restricted Trial user blocked on Recovery AND blocked on AI-Model / External cleanup!
+        let trialLic = DiskSlimLicenseState(plan: .restrictedTrial, trialDaysRemaining: 5)
+        check(trialLic.canCleanCategory(.everydayMac) == true && trialLic.canCleanCategory(.cookiesAndBrowser) == true, "Restricted trial must allow everyday & browser caches")
+        check(trialLic.canCleanCategory(.aiModels) == false && trialLic.canCleanCategory(.devCaches) == false && trialLic.canCleanCategory(.duplicates) == false, "Restricted trial must lock AI Models, Dev/Xcode & Duplicates!")
+
+        let execDir = mockHome.appendingPathComponent("exec_state", isDirectory: true)
+        let executor = SafeCleanupExecutor(customStorageDirectory: execDir)
+        let lockedAIItem = ReclaimableItem(
+            id: "ai_lock", category: .aiModels, title: "Ollama Layer", subtitle: "",
+            path: spotifyCache.path, sizeBytes: 10 * 1024 * 1024,
+            lastAccessedDate: Date(), daysSinceAccess: 5, safety: .safeCache, isSelected: true, duplicateGroupHash: nil
+        )
+        let trialBlockedAI = await executor.moveSelectedItemsToTrash([lockedAIItem], licenseState: trialLic, homeDirectory: mockHome.path)
+        check(trialBlockedAI.hitFreeQuotaPaywall == true && trialBlockedAI.movedCount == 0, "Restricted trial MUST block AI Model cleanup!")
+
+        let expiredLic = DiskSlimLicenseState(plan: .trialExpired, trialDaysRemaining: 0)
+        let basicCacheItem = ReclaimableItem(
+            id: "basic_c", category: .everydayMac, title: "Spotify Cache", subtitle: "",
+            path: spotifyCache.path, sizeBytes: 1 * 1024 * 1024,
+            lastAccessedDate: Date(), daysSinceAccess: 5, safety: .safeCache, isSelected: true, duplicateGroupHash: nil
+        )
+        let expiredBlocked = await executor.moveSelectedItemsToTrash([basicCacheItem], licenseState: expiredLic, homeDirectory: mockHome.path)
+        check(expiredBlocked.hitFreeQuotaPaywall == true && expiredBlocked.movedCount == 0, "Expired 5-day trial MUST block all cleanup (Read-Only mode)!")
+
         let freeOutcome = FileRecoveryService.recoverAndReconstructSelected(
             items: previewItems,
-            licenseState: DiskSlimLicenseState(plan: .freeStarter),
+            licenseState: trialLic,
             customDestinationDirectory: recoveryOutDir
         )
-        check(freeOutcome.ok == false && freeOutcome.requiresPaidRecoveryAddon == true, "Free plan must hit paid Recovery Add-On gate")
+        check(freeOutcome.ok == false && freeOutcome.requiresPaidRecoveryAddon == true, "Restricted trial must hit paid Recovery Add-On gate")
 
         // Gate Check B: Standard €19 Pro Cleaner (`proLifetime`) MUST ALSO hit the paid Recovery Add-On gate!
         let cleanerOnlyOutcome = FileRecoveryService.recoverAndReconstructSelected(
@@ -286,18 +309,18 @@ struct DiskSlimTestRunner {{
 
     def test_packaged_app_bundle_and_codesign(self) -> None:
         app_dir = ROOT_DIR / "dist" / "DiskSlim AI.app"
-        zip_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.1.1-macOS-arm64.zip"
-        sha_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.1.1-macOS-arm64.zip.sha256"
+        zip_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.0-macOS-arm64.zip"
+        sha_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.0-macOS-arm64.zip.sha256"
         self.assertTrue(app_dir.is_dir(), "dist/DiskSlim AI.app missing")
         self.assertTrue(zip_path.is_file(), "Release ZIP missing")
         self.assertTrue(sha_path.is_file(), "SHA256 missing")
 
         actual_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-        self.assertEqual(sha_path.read_text(encoding="utf-8").strip(), f"{actual_sha}  DiskSlim-AI-1.1.1-macOS-arm64.zip")
+        self.assertEqual(sha_path.read_text(encoding="utf-8").strip(), f"{actual_sha}  DiskSlim-AI-1.2.0-macOS-arm64.zip")
 
         with (app_dir / "Contents" / "Info.plist").open("rb") as fp:
             pl = plistlib.load(fp)
-        self.assertEqual(pl.get("CFBundleShortVersionString"), "1.1.1")
+        self.assertEqual(pl.get("CFBundleShortVersionString"), "1.2.0")
         self.assertEqual(pl.get("CFBundleIdentifier"), "com.diskslim.ai")
 
         # Verify Mach-O binary contains ZERO plaintext public key hex!

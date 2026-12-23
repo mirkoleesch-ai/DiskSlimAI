@@ -8,6 +8,7 @@ import Foundation
 /// - Online seat-limit (`1` Mac vs `3` Macs) & piracy-revocation enforcement with graceful offline fallback.
 enum LicenseService {
     static let productID = "com.diskslim.ai"
+    private static let trialDefaultsKey = "ds_trial_started_at_ts"
     static let purchaseCheckoutURL = URL(string: "https://macguardian.baseguard402.xyz/diskslim#pricing")!
     static let recoveryAddonCheckoutURL = URL(string: "https://macguardian.baseguard402.xyz/diskslim#recovery-addon")!
 
@@ -25,11 +26,12 @@ enum LicenseService {
     static func currentState(freeBytesUsed: Int64) -> DiskSlimLicenseState {
         guard CopyProtectionGuard.verifyRuntimeBundleIntegrity(expectedBundleID: productID) else {
             return DiskSlimLicenseState(
-                plan: .freeStarter,
+                plan: .trialExpired,
+                trialDaysRemaining: 0,
                 licensedEmail: nil,
                 licenseKeyMasked: nil,
                 freeBytesUsed: freeBytesUsed,
-                validationMessage: "Bundle signature integrity check failed — modified binary runs in Free mode."
+                validationMessage: "Bundle signature integrity check failed — modified binary runs in Read-Only mode."
             )
         }
 
@@ -37,17 +39,42 @@ enum LicenseService {
            let verified = verifyOfflineEd25519Token(stored, freeBytesUsed: freeBytesUsed) {
             return verified
         }
-        let remStr = ByteCountFormatter.string(
-            fromByteCount: max(0, DiskSlimLicenseState.freeQuotaBytes - freeBytesUsed),
-            countStyle: .file
-        )
-        return DiskSlimLicenseState(
-            plan: .freeStarter,
-            licensedEmail: nil,
-            licenseKeyMasked: nil,
-            freeBytesUsed: freeBytesUsed,
-            validationMessage: "Free Starter active (\(remStr) of 2.0 GB free cleanup left). Pro Cleaner €19 • Data Recovery Add-On +€15 — no subscription."
-        )
+
+        let remDays = computeRemainingTrialDays()
+        if remDays > 0 {
+            let remStr = ByteCountFormatter.string(
+                fromByteCount: max(0, DiskSlimLicenseState.freeQuotaBytes - freeBytesUsed),
+                countStyle: .file
+            )
+            return DiskSlimLicenseState(
+                plan: .restrictedTrial,
+                trialDaysRemaining: remDays,
+                licensedEmail: nil,
+                licenseKeyMasked: nil,
+                freeBytesUsed: freeBytesUsed,
+                validationMessage: "\(remDays)d Restricted Free Trial (\(remStr) of 2.0 GB Basic Cache cleanup left). AI Models, Xcode, Duplicates & External Drives require Pro (€19) • Recovery +€15."
+            )
+        } else {
+            return DiskSlimLicenseState(
+                plan: .trialExpired,
+                trialDaysRemaining: 0,
+                licensedEmail: nil,
+                licenseKeyMasked: nil,
+                freeBytesUsed: freeBytesUsed,
+                validationMessage: "5-Day Free Trial ended (Read-Only Scanner active). Unlock unlimited Pro Cleaner (€19) or Pro+ Data Recovery (€34) — no subscription."
+            )
+        }
+    }
+
+    private static func computeRemainingTrialDays() -> Int {
+        let nowTS = Date().timeIntervalSince1970
+        let defaultsTS = UserDefaults.standard.double(forKey: trialDefaultsKey)
+        let synced = KeychainHelper.syncMonotonicTrialTimestamps(defaultsStartTS: defaultsTS, nowTS: nowTS)
+        if defaultsTS <= 0 || synced.firstSeen < defaultsTS {
+            UserDefaults.standard.set(synced.firstSeen, forKey: trialDefaultsKey)
+        }
+        let elapsedDays = Int(max(0, synced.effectiveNow - synced.firstSeen)) / 86_400
+        return max(0, DiskSlimLicenseState.trialDurationDays - elapsedDays)
     }
 
     static func activateLicenseKeyAsync(_ rawInput: String, freeBytesUsed: Int64) async -> (ok: Bool, state: DiskSlimLicenseState, message: String) {
@@ -175,6 +202,7 @@ enum LicenseService {
             : " • File Recovery Add-On optional (+€15)"
         return DiskSlimLicenseState(
             plan: resolvedPlan,
+            trialDaysRemaining: 0,
             licensedEmail: payload.email,
             licenseKeyMasked: maskKey(trimmed),
             freeBytesUsed: freeBytesUsed,

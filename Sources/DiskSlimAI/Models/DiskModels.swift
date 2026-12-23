@@ -234,10 +234,11 @@ struct RecoverableFileItem: Identifiable, Hashable, Sendable {
     }
 }
 
-// MARK: - Commercial License Models (2 GB Free • €19 Pro Cleaner • +€15 Paid Data Recovery Add-On)
+// MARK: - Commercial License Models (5-Day Restricted Free Trial • €19 Pro Cleaner • €34 Pro+ Recovery • €49 Suite Bundle)
 
 enum DiskSlimPlan: String, Codable, Sendable {
-    case freeStarter = "Free (2 GB Quota)"
+    case restrictedTrial = "5-Day Free Trial (Limited)"
+    case trialExpired = "Free Read-Only (Trial Ended)"
     case proLifetime = "Pro Cleaner"
     case proTeam = "Pro Cleaner Team (3 Macs)"
     case proPlusRecovery = "Pro+ Data Recovery"
@@ -246,37 +247,53 @@ enum DiskSlimPlan: String, Codable, Sendable {
 }
 
 struct DiskSlimLicenseState: Sendable, Equatable {
-    static let freeQuotaBytes: Int64 = 2 * 1024 * 1024 * 1024 // 2.0 GiB free real cleanup out of the box!
+    static let freeQuotaBytes: Int64 = 2 * 1024 * 1024 * 1024 // 2.0 GiB cap during 5-day restricted trial
+    static let trialDurationDays: Int = 5
 
-    var plan: DiskSlimPlan = .freeStarter
+    /// Categories unlocked during the 5-day restricted trial (AI Models, Dev/Build, Duplicates & External Drives require Pro!)
+    static let trialAllowedCategories: Set<CleanupCategory> = [.everydayMac, .cookiesAndBrowser]
+
+    var plan: DiskSlimPlan = .restrictedTrial
+    var trialDaysRemaining: Int = 5
     var licensedEmail: String? = nil
     var licenseKeyMasked: String? = nil
     var freeBytesUsed: Int64 = 0
-    var validationMessage: String = "2.0 GB free cleanup included — Pro Cleaner €19 • Data Recovery Add-On +€15 (no subscription)."
+    var validationMessage: String = "5-Day Free Trial (Limited: Everyday & Browser Caches up to 2.0 GB). Unlock AI Models, Xcode, Duplicates & External Drives with Pro (€19)."
 
-    /// Unlocks unlimited disk, browser/cookie & external drive cleanup.
+    /// Unlocks all 5 cleanup categories without 2 GB cap + external drive cleanup.
     var isPaidPro: Bool {
         switch plan {
-        case .freeStarter:
+        case .restrictedTrial, .trialExpired:
             return false
         case .proLifetime, .proTeam, .proPlusRecovery, .proTeamRecovery, .macSuiteBundle:
             return true
         }
     }
 
+    var isTrialExpired: Bool {
+        plan == .trialExpired
+    }
+
+    /// Checks whether cleaning items in a specific category is permitted under the current plan.
+    func canCleanCategory(_ category: CleanupCategory) -> Bool {
+        if isPaidPro { return true }
+        if plan == .trialExpired { return false }
+        return Self.trialAllowedCategories.contains(category)
+    }
+
     /// Strictly requires the paid Recovery surcharge tier (`DSREC-…` / `pro_recovery` / `MSBUN-…` Ultimate Suite).
-    /// Standard €19 `DSPRO-…` (`pro_lifetime` / `pro_team`) does NOT unlock file recovery & binary reconstruction!
     var isRecoveryUnlocked: Bool {
         switch plan {
         case .proPlusRecovery, .proTeamRecovery, .macSuiteBundle:
             return true
-        case .freeStarter, .proLifetime, .proTeam:
+        case .restrictedTrial, .trialExpired, .proLifetime, .proTeam:
             return false
         }
     }
 
     var freeBytesRemaining: Int64 {
-        max(0, Self.freeQuotaBytes - freeBytesUsed)
+        if plan == .trialExpired { return 0 }
+        return max(0, Self.freeQuotaBytes - freeBytesUsed)
     }
 
     var formattedFreeRemaining: String {

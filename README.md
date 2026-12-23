@@ -1,21 +1,17 @@
-# DiskSlim AI v1.0.0 — Native Apple Silicon & AI Storage Saver for macOS
+# DiskSlim AI v1.2.0 — Apple Silicon Storage Cleaner, AI Model Diet & File Recovery
 
-**100% Native Swift & SwiftUI Disk & AI-Bloat Cleaner (`macOS 14+`, Zero Dependencies, 8 Languages, Trash-Only Safety Guarantee, Offline Ed25519 Licensing).**
+Native 1.1 MB Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Sequoia), built to pair seamlessly with **[MacGuardian AI](https://macguardian.baseguard402.xyz)**.
 
-## Core Highlights
-1. **4-Engine Deep Storage Scanner:**
-   - **Everyday Mac Bloat:** Safe third-party app caches (`~/Library/Caches`, strictly protecting `com.apple.*` & system daemons), old `.dmg`/`.pkg` installers in Downloads, diagnostic logs, and manual-opt-in local iOS backups.
-   - **Local AI & LLM Models:** Parses `~/.ollama/models` manifests vs. blobs to detect **orphaned dead Ollama weight layers**, cached HuggingFace Hub models (`~/.cache/huggingface/hub`), LM Studio, MLX, Whisper & PyTorch caches.
-   - **Developer & Build Bloat:** Xcode `DerivedData`, SwiftPM, Homebrew, `pip`, `uv`, `npm`, `cargo` caches, plus stale `node_modules` untouched for ≥ 21 days.
-   - **2-Stage Streaming SHA-256 Duplicate Finder:** Detects exact large duplicate files (≥ 15 MB) while keeping the oldest original copy **100% locked & protected**.
-2. **100% Trash-Only Safety (`FileManager.trashItem`):**
-   Never calls `rm -rf` or permanent `removeItem`. Every cleaned item moves safely to the macOS Trash for 1-click Undo, backed by hardcoded path guardrails protecting `/System`, `~/.ssh`, `Keychains`, `.git`, `.env`, and `~/.gemini`.
-3. **High-Converting Freemium & Suite Bundle Licensing:**
-   - **Free Starter:** Unlimited scanning + **2.0 GB real cleanup completely free** (no account).
-   - **Pro Lifetime (€19 one-time, no subscription):** Offline Ed25519 `DSPRO-…` key (or `MSBUN-…` **Mac Power-Suite Bundle** key unlocking both **DiskSlim AI** and **MacGuardian AI**!).
+- **Official Website & Free 5-Day Trial:** https://macguardian.baseguard402.xyz/diskslim
+- **Install via Homebrew:**
+  ```bash
+  brew install --cask mirkoleesch-ai/macguardian/diskslim-ai
+  ```
 
-## Build, Package & Test
-```bash
-./package_release.sh
-python3 tools/test_diskslim_safety_and_licensing.py
-```
+## Highlights
+- **Local AI & Developer Bloat Diet:** Safely parses `~/.ollama/models/manifests` so active model weights remain untouched while dead multi-GB blobs, old HuggingFace/MLX caches, Xcode `DerivedData`, and inactive `node_modules` move cleanly to macOS Trash.
+- **Safe Browser & Cookie Control:** Clears gigabytes of Chrome, Safari/WebKit, Brave, Arc, Edge & Firefox ServiceWorker/HTTP caches while keeping active login cookie stores unselected by default (`Manual Opt-In`).
+- **MacGuardian AI Co-Pilot & External Drive Pre-Check:** Automatically pairs with `MacGuardian AI.app` to quarantine disguised double-extension trojans (`.pdf.command`), ClickFix scripts, and invisible `U+E0001` AI prompt injections on external USB/SSD drives *before* cleaning hidden `.Trashes` and `._*` AppleDouble ghost files.
+- **Natural-Language Smart Search:** Instant queries like `videos > 500mb`, `dmg older than 30 days`, `cookies`, or `ollama`.
+- **Optional Magic-Byte File Recovery (`Pro+ Recovery`):** Rescues deleted files and reconstructs intact `JPEG`, `PNG`, and `PDF` byte streams from corrupted fragments.
+- **100% Trash-Safe:** Moves exclusively via `FileManager.trashItem` — never executes `rm -rf`.

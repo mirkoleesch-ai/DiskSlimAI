@@ -7,6 +7,7 @@ enum KeychainHelper {
     private static let sealedLicenseAccount = "dspro_hw_sealed_license_v2"
     private static let legacyLicenseAccount = "dspro_ed25519_license"
     private static let freeQuotaHighWaterAccount = "ds_hw_free_quota_hwm_v2"
+    private static let trialAnchorAccount = "ds_hw_trial_anchor_v2"
 
     // MARK: - Hardware-Sealed License Storage (`ThisDeviceOnly` + `IOPlatformUUID` HMAC)
 
@@ -71,6 +72,38 @@ enum KeychainHelper {
             return 0
         }
         return max(0, val)
+    }
+
+    // MARK: - Anti-Reset 5-Day Restricted Trial Anchor (Defeats `defaults delete` & Clock Rollback)
+
+    static func syncMonotonicTrialTimestamps(defaultsStartTS: TimeInterval, nowTS: TimeInterval) -> (firstSeen: TimeInterval, effectiveNow: TimeInterval) {
+        var firstSeen = defaultsStartTS > 1_000_000_000 ? defaultsStartTS : nowTS
+        var highWaterNow = nowTS
+
+        if let raw = readItem(account: trialAnchorAccount),
+           let unsealed = CopyProtectionGuard.unsealStringForThisMachine(
+               raw,
+               slot: "trial_anchor",
+               productID: productID
+           ) {
+            let parts = unsealed.split(separator: "|").compactMap { Double($0) }
+            if parts.count == 2 {
+                if parts[0] > 1_000_000_000 {
+                    firstSeen = min(firstSeen, parts[0])
+                }
+                highWaterNow = max(highWaterNow, parts[1])
+            }
+        }
+
+        let payload = "\(Int64(firstSeen))|\(Int64(highWaterNow))"
+        if let sealed = CopyProtectionGuard.sealStringForThisMachine(
+            payload,
+            slot: "trial_anchor",
+            productID: productID
+        ) {
+            try? writeThisDeviceOnlyItem(data: sealed, account: trialAnchorAccount)
+        }
+        return (firstSeen, highWaterNow)
     }
 
     // MARK: - Low-Level `ThisDeviceOnly` Keychain Operations

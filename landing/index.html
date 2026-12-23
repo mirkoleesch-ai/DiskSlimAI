@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DiskSlim AI v1.2.0 — Apple Silicon Storage Cleaner, AI Bloat Diet &amp; File Recovery</title>
+  <meta name="description" content="Reclaim 15–80 GB on Apple Silicon Macs: safely move orphaned Ollama/HuggingFace blobs, Xcode caches, cookie bloat &amp; SHA-256 duplicates to Trash. Co-pilots with MacGuardian AI + optional Magic-Byte File Recovery. €19 one-time, no subscription." />
+  <meta property="og:title" content="DiskSlim AI v1.2.0 — Native Apple Silicon Storage Saver &amp; File Recovery" />
+  <meta property="og:description" content="1.1 MB Swift/SwiftUI menu-bar cleaner: Ollama/HF model diet, safe browser caches (logins protected), guarded external drive cleanup with MacGuardian AI &amp; Magic-Byte file recovery. 5-day free trial." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://macguardian.baseguard402.xyz/diskslim" />
+  <meta property="og:image" content="https://macguardian.baseguard402.xyz/diskslim/og-image.svg?v=1.2.0" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="https://macguardian.baseguard402.xyz/diskslim" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "DiskSlim AI",
+    "operatingSystem": "macOS 14.0+ (Apple Silicon)",
+    "applicationCategory": "UtilitiesApplication",
+    "softwareVersion": "1.2.0",
+    "offers": {
+      "@type": "Offer",
+      "price": "19.00",
+      "priceCurrency": "EUR"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Mirko Leesch",
+      "url": "https://www.linkedin.com/in/mirko-leesch-8b8589453/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #070d14;
+      --card: #0e1722;
+      --card-hi: #132030;
+      --border: rgba(56, 189, 248, 0.18);
+      --teal: #14b8a6;
+      --cyan: #38bdf8;
+      --indigo: #818cf8;
+      --amber: #f59e0b;
+      --green: #22c55e;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #0f2438 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(16px);
+      background: rgba(7, 13, 20, 0.82);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 0; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.08rem; }
+    .brand-badge {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #0d9488, #0284c7);
+      display: grid; place-items: center; font-size: 18px;
+      box-shadow: 0 4px 16px rgba(20, 184, 166, 0.35);
+    }
+    .pill {
+      font-size: 0.73rem; font-weight: 700; padding: 3px 9px;
+      border-radius: 999px; background: rgba(20, 184, 166, 0.16); color: #5eead4;
+      border: 1px solid rgba(20, 184, 166, 0.35);
+    }
+    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 10px 18px; border-radius: 10px; font-weight: 700; font-size: 0.92rem;
+      border: 1px solid var(--border); cursor: pointer; transition: transform .12s, box-shadow .12s;
+      background: var(--card-hi); color: var(--text); text-decoration: none !important;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #14b8a6, #0284c7);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 6px 22px rgba(20, 184, 166, 0.32);
+    }
+    .btn-indigo {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-color: transparent; color: #fff;
+    }
+    .hero { padding: 56px 0 36px; text-align: center; }
+    .hero h1 {
+      font-size: clamp(2rem, 4.4vw, 3.25rem);
+      line-height: 1.12; margin: 16px auto; max-width: 880px;
+      letter-spacing: -0.02em;
+    }
+    .hero p.lead {
+      max-width: 740px; margin: 0 auto 26px; color: var(--muted); font-size: 1.08rem;
+    }
+    .cta-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .brew-box {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: #09111a; border: 1px solid var(--border);
+      padding: 9px 15px; border-radius: 10px; font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.84rem; color: #7dd3fc; margin-top: 6px;
+    }
+    .grid-3 {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(295px, 1fr));
+      gap: 18px; margin: 34px 0;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 1.12rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.93rem; }
+    .pricing-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px; margin: 28px 0 44px;
+    }
+    .price-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 22px; display: flex; flex-direction: column;
+      position: relative;
+    }
+    .price-card.featured {
+      border-color: #14b8a6;
+      box-shadow: 0 0 0 1px rgba(20, 184, 166, 0.35), 0 14px 36px rgba(20, 184, 166, 0.14);
+    }
+    .price-card.recovery {
+      border-color: #818cf8;
+      box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.35), 0 14px 36px rgba(99, 102, 241, 0.15);
+    }
+    .ribbon {
+      position: absolute; top: -11px; right: 16px;
+      font-size: 0.7rem; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+      background: #14b8a6; color: #041311; text-transform: uppercase;
+    }
+    .ribbon.indigo { background: #818cf8; color: #0b0d24; }
+    .price-tag { font-size: 2rem; font-weight: 900; margin: 10px 0 4px; }
+    .strike { font-size: 1rem; color: var(--muted); text-decoration: line-through; font-weight: 500; margin-right: 6px; }
+    .feat-list { list-style: none; padding: 0; margin: 14px 0 20px; flex: 1; font-size: 0.89rem; }
+    .feat-list li { margin-bottom: 8px; color: #cbd5e1; }
+    .founder-strip {
+      display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; margin: 36px 0;
+    }
+    .founder-strip img {
+      width: 68px; height: 68px; border-radius: 50%; object-fit: cover;
+      border: 2px solid var(--teal);
+    }
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 0 48px;
+      color: var(--muted); font-size: 0.84rem;
+    }
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 90;
+      background: rgba(3, 7, 14, 0.82); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #0d1724; border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 18px; max-width: 540px; width: 100%; padding: 24px;
+      max-height: 92vh; overflow-y: auto;
+    }
+    .field { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border); background: #070e17; color: #fff; margin-top: 5px; font-size: 0.92rem; }
+    .tabs { display: flex; gap: 8px; margin: 14px 0; }
+    .tab-btn { flex: 1; padding: 9px; border-radius: 9px; border: 1px solid var(--border); background: #09111b; color: var(--muted); font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: rgba(20, 184, 166, 0.18); color: #fff; border-color: var(--teal); }
+    .status-msg { margin-top: 12px; padding: 11px; border-radius: 10px; font-size: 0.87rem; display: none; word-break: break-all; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap topbar">
+    <div class="brand">
+      <div class="brand-badge">💾</div>
+      <span>DiskSlim AI</span>
+      <span class="pill">v1.2.0 • Apple Silicon</span>
+    </div>
+    <div class="nav-actions">
+      <a href="https://macguardian.baseguard402.xyz" class="btn" style="padding:7px 12px;font-size:0.82rem;">🛡️ MacGuardian AI Co-Pilot ↗</a>
+      <button class="btn" style="padding:7px 11px;font-size:0.8rem;" onclick="toggleLang()" id="langBtn">🇩🇪 Deutsch</button>
+      <a href="#pricing" class="btn btn-primary" style="padding:8px 15px;font-size:0.85rem;" data-en="Buy Lifetime (€19)" data-de="Lifetime kaufen (19 €)">Buy Lifetime (€19)</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="pill" data-en="100% Trash-Safe (Never rm -rf) • Hardware Copy-Protected Ed25519 • Zero Subscription" data-de="100 % Papierkorb-Sicher (Niemals rm -rf) • Ed25519 Offline-Lizenz • Kein Abo">100% Trash-Safe (Never rm -rf) • Hardware Copy-Protected Ed25519 • Zero Subscription</span>
+    <h1 data-en="Free 15–80 GB of Hidden AI, Xcode &amp; Browser Bloat — Plus Rescue Deleted Files." data-de="15–80 GB versteckten KI-, Xcode- &amp; Browser-Ballast befreien – plus gelöschte Dateien retten.">Free 15–80 GB of Hidden AI, Xcode &amp; Browser Bloat — Plus Rescue Deleted Files.</h1>
+    <p class="lead" data-en="Native 1.1 MB Swift/SwiftUI top-bar utility for macOS 14+. Detects orphaned Ollama &amp; HuggingFace weights, clears safe browser caches without logging you out, pre-screens external USB drives with MacGuardian AI, and reconstructs deleted JPEG/PNG/PDF files via Magic-Bytes." data-de="Natives 1,1-MB-Swift/SwiftUI-Menüleisten-Werkzeug für macOS 14+. Findet verwaiste Ollama- &amp; HuggingFace-Blobs, leert sichere Browser-Caches ohne Login-Verlust, prüft externe Festplatten vorab mit MacGuardian AI auf Gefahren und rekonstruiert gelöschte Dateien.">Native 1.1 MB Swift/SwiftUI top-bar utility for macOS 14+. Detects orphaned Ollama &amp; HuggingFace weights, clears safe browser caches without logging you out, pre-screens external USB drives with MacGuardian AI, and reconstructs deleted JPEG/PNG/PDF files via Magic-Bytes.</p>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="/diskslim/DiskSlim-AI-1.2.0-macOS-arm64.zip" data-en="⬇ Download 5-Day Free Trial (.zip • macOS 14+)" data-de="⬇ Kostenlosen 5-Tage-Trial laden (.zip • macOS 14+)">⬇ Download 5-Day Free Trial (.zip • macOS 14+)</a>
+      <a class="btn btn-indigo" href="#pricing" data-en="Unlock Pro Cleaner (€19) or Recovery (+€15)" data-de="Pro Cleaner (19 €) oder Daten-Rettung (+15 €) kaufen">Unlock Pro Cleaner (€19) or Recovery (+€15)</a>
+    </div>
+    <div class="brew-box">
+      <span>$ brew install --cask mirkoleesch-ai/macguardian/diskslim-ai</span>
+      <button class="btn" style="padding:4px 9px;font-size:0.76rem;" onclick="navigator.clipboard.writeText('brew install --cask mirkoleesch-ai/macguardian/diskslim-ai');this.textContent='Copied ✓'">Copy</button>
+    </div>
+    <div style="margin-top:8px;font-size:0.77rem;color:var(--muted);">
+      <a href="/diskslim/DiskSlim-AI-1.2.0-macOS-arm64.zip.sha256">SHA-256 Checksum</a> •
+      <span data-en="5-Day Restricted Free Trial included (scans all categories + cleans up to 2.0 GB Everyday &amp; Browser Caches)" data-de="5-Tage-Trial inklusive (scannt alles + bereinigt bis zu 2,0 GB Alltags- &amp; Browser-Caches)">5-Day Restricted Free Trial included (scans all categories + cleans up to 2.0 GB Everyday &amp; Browser Caches)</span>
+    </div>
+  </section>
+
+  <section class="grid-3">
+    <div class="card">
+      <h3 data-en="🧠 Local AI &amp; Dev Diet" data-de="🧠 Lokale KI- &amp; Entwickler-Diät">🧠 Local AI &amp; Dev Diet</h3>
+      <p data-en="Parses ~/.ollama/models/manifests so active LLM layers stay untouched while dead orphaned multi-GB blobs, old HuggingFace/MLX caches, Xcode DerivedData &amp; stale node_modules move safely to Trash." data-de="Liest Ollama-Manifeste exakt aus: Aktive KI-Modelle bleiben unberührt, während verwaiste Multi-GB-Blobs, alte HuggingFace/MLX-Caches, Xcode DerivedData &amp; inaktive node_modules sicher in den Papierkorb wandern.">Parses ~/.ollama/models/manifests so active LLM layers stay untouched while dead orphaned multi-GB blobs, old HuggingFace/MLX caches, Xcode DerivedData &amp; stale node_modules move safely to Trash.</p>
+    </div>
+    <div class="card">
+      <h3 data-en="🍪 Safe Browser &amp; Cookie Control" data-de="🍪 Browser- &amp; Cookie-Caches (Login-Schutz)">🍪 Safe Browser &amp; Cookie Control</h3>
+      <p data-en="Clears gigabytes of Chrome, Safari/WebKit, Brave, Arc, Edge &amp; Firefox ServiceWorker and shader caches while keeping active login cookie stores unselected by default so you never lose active sessions." data-de="Bereinigt Gigabyte an Chrome-, Safari/WebKit-, Brave-, Arc- &amp; Firefox-ServiceWorker-Caches, während Login-Cookies standardmäßig geschützt bleiben (kein ungewollter Logout).">Clears gigabytes of Chrome, Safari/WebKit, Brave, Arc, Edge &amp; Firefox ServiceWorker and shader caches while keeping active login cookie stores unselected by default so you never lose active sessions.</p>
+    </div>
+    <div class="card">
+      <h3 data-en="🛡️ MacGuardian AI External Drive Co-Pilot" data-de="🛡️ Externe Festplatten + MacGuardian Co-Pilot">🛡️ MacGuardian AI External Drive Co-Pilot</h3>
+      <p data-en="Automatically pairs with MacGuardian AI on your Mac to quarantine disguised .pdf.command trojans, ClickFix scripts &amp; U+E0001 prompt injections on USB/SSD drives BEFORE cleaning hidden .Trashes &amp; ._* ghost files." data-de="Kooperiert automatisch mit MacGuardian AI: Erkennt und bannt Tarn-Trojaner (.pdf.command), ClickFix-Skripte &amp; KI-Injections auf USB-Laufwerken in Quarantäne, bevor versteckte .Trashes &amp; ._* Geisterdateien bereinigt werden.">Automatically pairs with MacGuardian AI on your Mac to quarantine disguised .pdf.command trojans, ClickFix scripts &amp; U+E0001 prompt injections on USB/SSD drives BEFORE cleaning hidden .Trashes &amp; ._* ghost files.</p>
+    </div>
+    <div class="card">
+      <h3 data-en="🔍 Natural-Language Smart Search" data-de="🔍 Intelligente Tiefensuche">🔍 Natural-Language Smart Search</h3>
+      <p data-en="Type queries like 'videos > 500mb', 'dmg older than 30 days', 'cookies', or 'ollama' across internal folders and mounted external drives in milliseconds." data-de="Suche natürlichsprachig wie 'videos > 500mb', 'dmg älter als 30 tage', 'cookies' oder 'ollama' blitzschnell über Mac und externe Festplatten.">Type queries like 'videos > 500mb', 'dmg older than 30 days', 'cookies', or 'ollama' across internal folders and mounted external drives in milliseconds.</p>
+    </div>
+    <div class="card">
+      <h3 data-en="🧬 2-Stage SHA-256 Duplicate Lock" data-de="🧬 Exakte SHA-256-Duplikate (Original geschützt)">🧬 2-Stage SHA-256 Duplicate Lock</h3>
+      <p data-en="Verifies byte-identical duplicates via streaming SHA-256 and permanently locks the oldest original file so you can never delete both copies." data-de="Prüft Duplikate per Streaming-SHA-256 auf 100 % Byte-Gleichheit und sperrt automatisch die älteste Originaldatei gegen versehentliches Löschen.">Verifies byte-identical duplicates via streaming SHA-256 and permanently locks the oldest original file so you can never delete both copies.</p>
+    </div>
+    <div class="card" id="recovery-addon">
+      <h3 data-en="🛟 Data Rescue &amp; Magic-Byte Reconstruction (+€15)" data-de="🛟 Daten-Rettung &amp; Datei-Rekonstruktion (+15 €)">🛟 Data Rescue &amp; Magic-Byte Reconstruction (+€15)</h3>
+      <p data-en="Free preview scan shows recoverable deleted files, external .Trashes &amp; AutoSave buffers with integrity %. Unlock the Pro+ Recovery tier to rescue deleted files and carve intact JPEG, PNG &amp; PDF streams out of corrupted files." data-de="Kostenloser Vorschau-Scan zeigt rettbare gelöschte Dateien, AutoSave-Puffer &amp; Integritäts-Prozente. Mit dem +15 € Recovery-Aufpreis stellst du gelöschte Dateien wieder her und rekonstruierst JPEG/PNG/PDF per Magic-Bytes.">Free preview scan shows recoverable deleted files, external .Trashes &amp; AutoSave buffers with integrity %. Unlock the Pro+ Recovery tier to rescue deleted files and carve intact JPEG, PNG &amp; PDF streams out of corrupted files.</p>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <h2 style="text-align:center;font-size:1.9rem;margin-bottom:6px;" data-en="Fair One-Time Lifetime Licensing — Zero Subscriptions" data-de="Faire Einmal-Lizenzen (Lifetime) — Garantiert kein Abo">Fair One-Time Lifetime Licensing — Zero Subscriptions</h2>
+    <p style="text-align:center;color:var(--muted);margin-top:0;" data-en="Instant cryptographic Ed25519 license key after checkout • Works 100% offline • Zero telemetry" data-de="Sofortiger kryptografischer Ed25519-Lizenzschlüssel nach dem Kauf • 100 % offline • Null Telemetrie">Instant cryptographic Ed25519 license key after checkout • Works 100% offline • Zero telemetry</p>
+
+    <div class="pricing-grid">
+      <div class="price-card">
+        <strong data-en="5-Day Free Trial (Limited)" data-de="5-Tage Free Trial (Eingeschränkt)">5-Day Free Trial (Limited)</strong>
+        <div class="price-tag">0 €</div>
+        <div style="font-size:0.8rem;color:var(--muted);" data-en="Test safely on macOS 14+" data-de="Kostenlos testen auf macOS 14+">Test safely on macOS 14+</div>
+        <ul class="feat-list">
+          <li data-en="✓ Full 5-category storage scan &amp; preview" data-de="✓ Voller 5-Kategorien-Tiefenscan (Vorschau)">✓ Full 5-category storage scan &amp; preview</li>
+          <li data-en="✓ Clean Everyday &amp; Safe Browser Caches (up to 2.0 GB)" data-de="✓ Alltags- &amp; Browser-Caches bereinigen (bis 2,0 GB)">✓ Clean Everyday &amp; Safe Browser Caches (up to 2.0 GB)</li>
+          <li data-en="✓ Free External Drive Threat Check &amp; Recovery Preview" data-de="✓ Kostenlose Festplatten-Gefahrenprüfung &amp; Rettungs-Vorschau">✓ Free External Drive Threat Check &amp; Recovery Preview</li>
+          <li style="color:var(--muted);" data-en="🔒 AI Models, Xcode, Duplicates &amp; External Cleanup locked" data-de="🔒 KI-Modelle, Xcode, Duplikate &amp; Externe Bereinigung gesperrt">🔒 AI Models, Xcode, Duplicates &amp; External Cleanup locked</li>
+          <li style="color:var(--muted);" data-en="🔒 File Recovery &amp; Reconstruction locked" data-de="🔒 Daten-Rettung &amp; Rekonstruktion gesperrt">🔒 File Recovery &amp; Reconstruction locked</li>
+        </ul>
+        <a class="btn" href="/diskslim/DiskSlim-AI-1.2.0-macOS-arm64.zip" data-en="Download Free Trial" data-de="Trial herunterladen">Download Free Trial</a>
+      </div>
+
+      <div class="price-card featured">
+        <span class="ribbon" data-en="LAUNCH -45%" data-de="START -45%">LAUNCH -45%</span>
+        <strong>DiskSlim AI Pro Cleaner</strong>
+        <div class="price-tag"><span class="strike">35 €</span>19 €</div>
+        <div style="font-size:0.8rem;color:var(--muted);" data-en="One-time payment • 1 Mac • Lifetime" data-de="Einmalzahlung • 1 Mac • Lifetime">One-time payment • 1 Mac • Lifetime</div>
+        <ul class="feat-list">
+          <li data-en="✓ Unlimited GB cleanup (no 2 GB cap, never expires)" data-de="✓ Unbegrenzte Bereinigung (kein 2-GB-Limit, kein Ablauf)">✓ Unlimited GB cleanup (no 2 GB cap, never expires)</li>
+          <li data-en="✓ Ollama, HuggingFace, LM Studio &amp; MLX Model Diet" data-de="✓ Ollama-, HuggingFace-, LM Studio- &amp; MLX-Bereinigung">✓ Ollama, HuggingFace, LM Studio &amp; MLX Model Diet</li>
+          <li data-en="✓ Xcode DerivedData, stale node_modules &amp; SHA-256 Duplicates" data-de="✓ Xcode DerivedData, node_modules &amp; SHA-256-Duplikate">✓ Xcode DerivedData, stale node_modules &amp; SHA-256 Duplicates</li>
+          <li data-en="✓ Smart Search &amp; Guarded External USB/SSD Cleanup" data-de="✓ Smart-Suche &amp; Externe Festplatten-Bereinigung">✓ Smart Search &amp; Guarded External USB/SSD Cleanup</li>
+          <li style="color:var(--muted);" data-en="• Data Recovery optional (+€15 in Pro+ tier)" data-de="• Ohne Daten-Rettung (optional +15 € im Pro+ Tarif)">• Data Recovery optional (+€15 in Pro+ tier)</li>
+        </ul>
+        <button class="btn btn-primary" onclick="openCheckout('pro_lifetime')" data-en="Buy Pro Cleaner — 19 €" data-de="Pro Cleaner kaufen — 19 €">Buy Pro Cleaner — 19 €</button>
+      </div>
+
+      <div class="price-card recovery">
+        <span class="ribbon indigo" data-en="INCL. RECOVERY +15 €" data-de="INKL. RETTUNG +15 €">INCL. RECOVERY +15 €</span>
+        <strong>Pro+ Data Recovery</strong>
+        <div class="price-tag"><span class="strike">59 €</span>34 €</div>
+        <div style="font-size:0.8rem;color:var(--muted);" data-en="Cleaner (19 €) + Recovery Add-On (+15 €) • 1 Mac" data-de="Pro Cleaner (19 €) + Daten-Rettung (+15 €) • 1 Mac">Cleaner (19 €) + Recovery Add-On (+15 €) • 1 Mac</div>
+        <ul class="feat-list">
+          <li data-en="✓ Everything in DiskSlim AI Pro Cleaner included" data-de="✓ Alles aus DiskSlim AI Pro Cleaner enthalten">✓ Everything in DiskSlim AI Pro Cleaner included</li>
+          <li data-en="✓ Deleted File Rescue (Trash, USB .Trashes &amp; AutoSave)" data-de="✓ Rettung gelöschter Dateien (Trash, USB .Trashes &amp; AutoSave)">✓ Deleted File Rescue (Trash, USB .Trashes &amp; AutoSave)</li>
+          <li data-en="✓ Binary Magic-Byte File Reconstruction (JPEG, PNG, PDF)" data-de="✓ Binäre Magic-Byte-Rekonstruktion (JPEG, PNG, PDF)">✓ Binary Magic-Byte File Reconstruction (JPEG, PNG, PDF)</li>
+          <li data-en="✓ Instant DSREC-… Offline Ed25519 Key" data-de="✓ Sofortiger DSREC-… Offline-Ed25519-Schlüssel">✓ Instant DSREC-… Offline Ed25519 Key</li>
+        </ul>
+        <button class="btn btn-indigo" onclick="openCheckout('pro_recovery')" data-en="Buy Pro+ Recovery — 34 €" data-de="Pro+ Recovery kaufen — 34 €">Buy Pro+ Recovery — 34 €</button>
+      </div>
+
+      <div class="price-card">
+        <span class="ribbon" style="background:#f59e0b;" data-en="2 APPS • 3 MACS" data-de="2 APPS • 3 MACS">2 APPS • 3 MACS</span>
+        <strong>Mac Power-Suite Bundle</strong>
+        <div class="price-tag"><span class="strike">88 €</span>49 €</div>
+        <div style="font-size:0.8rem;color:var(--muted);" data-en="MacGuardian AI Pro + DiskSlim Pro+ Recovery (3 Macs)" data-de="MacGuardian AI Pro + DiskSlim Pro+ Recovery (3 Macs)">MacGuardian AI Pro + DiskSlim Pro+ Recovery (3 Macs)</div>
+        <ul class="feat-list">
+          <li data-en="✓ Unlocks DiskSlim AI Pro + Data Recovery (3 Macs)" data-de="✓ Schaltet DiskSlim AI Pro + Daten-Rettung frei (3 Macs)">✓ Unlocks DiskSlim AI Pro + Data Recovery (3 Macs)</li>
+          <li data-en="✓ Unlocks MacGuardian AI Pro Real-Time Shield (3 Macs)" data-de="✓ Schaltet MacGuardian AI Pro Echtzeitschutz frei (3 Macs)">✓ Unlocks MacGuardian AI Pro Real-Time Shield (3 Macs)</li>
+          <li data-en="✓ Full 2-App Ecosystem Co-Pilot Protection" data-de="✓ Volle 2-App-Kooperation &amp; KI-Angriffsschutz">✓ Full 2-App Ecosystem Co-Pilot Protection</li>
+          <li data-en="✓ One Master MSBUN-… Key for up to 3 Macs" data-de="✓ Ein MSBUN-… Master-Key für bis zu 3 Macs">✓ One Master MSBUN-… Key for up to 3 Macs</li>
+        </ul>
+        <button class="btn" style="border-color:#f59e0b;color:#fde68a;" onclick="openCheckout('suite_bundle')" data-en="Buy 2-App Suite — 49 €" data-de="2-App-Suite kaufen — 49 €">Buy 2-App Suite — 49 €</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="founder-strip">
+    <img src="/macguardian/founder-mirko.jpg" alt="Mirko Leesch — Indie macOS Developer" loading="lazy" />
+    <div style="flex:1;min-width:240px;">
+      <strong style="font-size:1.05rem;" data-en="Built independently by Mirko Leesch 🇩🇪" data-de="Unabhängig entwickelt von Mirko Leesch 🇩🇪">Built independently by Mirko Leesch 🇩🇪</strong>
+      <p style="margin:4px 0 0;color:var(--muted);font-size:0.9rem;" data-en="Native Swift &amp; Apple Silicon software crafted in Barth, Germany — zero VC telemetry, zero cloud lock-in, and no dark-pattern subscriptions. Every cleanup moves strictly to macOS Trash." data-de="Native Swift- &amp; Apple-Silicon-Software aus Barth (Mecklenburg-Vorpommern) – ohne Cloud-Zwang, ohne Telemetrie und ohne Abo-Fallen. Jede Bereinigung verschiebt ausschließlich sicher in den macOS-Papierkorb.">Native Swift &amp; Apple Silicon software crafted in Barth, Germany — zero VC telemetry, zero cloud lock-in, and no dark-pattern subscriptions. Every cleanup moves strictly to macOS Trash.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a class="btn" href="https://www.linkedin.com/in/mirko-leesch-8b8589453/" target="_blank" rel="noopener">LinkedIn ↗</a>
+      <a class="btn" href="https://github.com/mirkoleesch-ai/DiskSlimAI" target="_blank" rel="noopener">GitHub Release ↗</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;">
+    <div>
+      <strong>Impressum (§ 5 DDG) &amp; Anbieterkennzeichnung:</strong><br />
+      Mirko Leesch • Friedrich-Engels-Straße 1 b • 18356 Barth • Deutschland<br />
+      USt-IdNr.: DE455215799 • Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).
+    </div>
+    <div>
+      <a href="https://macguardian.baseguard402.xyz">🛡️ MacGuardian AI</a> •
+      <a href="https://github.com/mirkoleesch-ai/homebrew-macguardian">Homebrew Tap</a> •
+      <span>© 2026 Mirko Leesch</span>
+    </div>
+  </div>
+</footer>
+
+<!-- Interactive Checkout Modal (SEPA / Apple Pay / Card + Instant Base USDC) -->
+<div class="modal-backdrop" id="checkoutModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:1.15rem;" id="modalTitle">Unlock DiskSlim AI</strong>
+      <button class="btn" style="padding:4px 10px;" onclick="closeCheckout()">✕</button>
+    </div>
+
+    <div style="margin-top:12px;">
+      <label style="font-size:0.84rem;color:var(--muted);" data-en="Select Plan:" data-de="Tarif wählen:">Select Plan:</label>
+      <select class="field" id="planSelect" onchange="updatePlanSummary()">
+        <option value="pro_lifetime">DiskSlim AI Pro Cleaner (1 Mac, Lifetime) — 19 € / 20 USDC</option>
+        <option value="pro_recovery">DiskSlim AI Pro+ Data Recovery (1 Mac, Lifetime) — 34 € / 35 USDC</option>
+        <option value="suite_bundle">Mac Power-Suite: MacGuardian Pro + DiskSlim Pro+ Recovery (3 Macs) — 49 € / 50 USDC</option>
+      </select>
+    </div>
+
+    <div style="margin-top:10px;">
+      <label style="font-size:0.84rem;color:var(--muted);" data-en="Your Email (for License Key &amp; Tax Invoice):" data-de="Deine E-Mail (für Lizenzschlüssel &amp; Rechnung):">Your Email (for License Key &amp; Tax Invoice):</label>
+      <input class="field" type="email" id="buyerEmail" placeholder="you@domain.com" />
+    </div>
+
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:0.8rem;color:var(--muted);cursor:pointer;">
+      <input type="checkbox" id="waiverCheck" style="margin-top:3px;" />
+      <span data-en="I expressly agree that delivery of the digital license key begins immediately before the 14-day EU withdrawal period expires, and I acknowledge that my right of withdrawal thereby expires (§ 356 Abs. 5 BGB)." data-de="Ich stimme ausdrücklich zu, dass mit der Bereitstellung des digitalen Lizenzschlüssels vor Ablauf der Widerrufsfrist sofort begonnen wird, und mir ist bekannt, dass mein Widerrufsrecht dadurch erlischt (§ 356 Abs. 5 BGB).">I expressly agree that delivery of the digital license key begins immediately before the 14-day EU withdrawal period expires, and I acknowledge that my right of withdrawal thereby expires (§ 356 Abs. 5 BGB).</span>
+    </label>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabUsdcBtn" onclick="switchPayTab('usdc')">⚡ Instant Base USDC</button>
+      <button class="tab-btn" id="tabFiatBtn" onclick="switchPayTab('fiat')"> Card / SEPA (EUR)</button>
+    </div>
+
+    <div id="paneUsdc">
+      <div style="background:#08101a;border:1px solid var(--border);border-radius:10px;padding:12px;font-size:0.83rem;">
+        <div data-en="1. Send exact USDC on Base Mainnet (Chain 8453) to:" data-de="1. Sende den USDC-Betrag auf Base Mainnet (Chain 8453) an:">1. Send exact USDC on Base Mainnet (Chain 8453) to:</div>
+        <div style="font-family:ui-monospace,monospace;color:#5eead4;margin:6px 0;word-break:break-all;">0x811B8434b8365b48373a4620C1b9C8436Ea9833b</div>
+        <div id="usdcAmountHint" style="font-weight:700;color:#fff;">Amount: 20.00 USDC</div>
+      </div>
+      <div style="margin-top:10px;">
+        <label style="font-size:0.83rem;color:var(--muted);" data-en="2. Paste Base Transaction Hash (0x…):" data-de="2. Base-Transaktions-Hash (0x…) einfügen:">2. Paste Base Transaction Hash (0x…):</label>
+        <input class="field" type="text" id="txHashInput" placeholder="0x..." style="font-family:ui-monospace,monospace;" />
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:12px;" onclick="claimUsdcLicense()" data-en="Verify On-Chain &amp; Reveal License Key Now" data-de="On-Chain prüfen &amp; Lizenzschlüssel sofort anzeigen">Verify On-Chain &amp; Reveal License Key Now</button>
+    </div>
+
+    <div id="paneFiat" style="display:none;">
+      <p style="font-size:0.84rem;color:var(--muted);margin-top:0;" data-en="Pay in EUR via Apple Pay, Credit Card, or direct SEPA bank transfer (§ 19 UStG invoice included)." data-de="Zahle bequem in EUR per Apple Pay, Kreditkarte oder direkter SEPA-Überweisung (inkl. Rechnung nach § 19 UStG).">Pay in EUR via Apple Pay, Credit Card, or direct SEPA bank transfer (§ 19 UStG invoice included).</p>
+      <button class="btn btn-primary" style="width:100%;" onclick="startFiatCheckout()" data-en="Continue to EUR Checkout" data-de="Weiter zum EUR-Checkout">Continue to EUR Checkout</button>
+      <a id="sepaMailFallback" class="btn" style="width:100%;margin-top:9px;" href="mailto:chefmachine@live.com?subject=DiskSlim%20AI%20SEPA%20Invoice" data-en="✉️ Or request 1-Click SEPA Bank Transfer Invoice" data-de="✉️ Oder 1-Klick SEPA-Überweisungs-Rechnung per E-Mail">✉️ Or request 1-Click SEPA Bank Transfer Invoice</a>
+    </div>
+
+    <div class="status-msg" id="checkoutStatus"></div>
+  </div>
+</div>
+
+<script>
+  let currentLang = (navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
+  const PLAN_PRICES = {
+    pro_lifetime: { eur: '19 €', usdc: '20.00 USDC', name: 'DiskSlim AI Pro Cleaner' },
+    pro_recovery: { eur: '34 €', usdc: '35.00 USDC', name: 'DiskSlim AI Pro+ Data Recovery' },
+    suite_bundle: { eur: '49 €', usdc: '50.00 USDC', name: 'Mac Power-Suite Bundle (3 Macs)' }
+  };
+
+  function applyLang() {
+    document.documentElement.lang = currentLang;
+    document.getElementById('langBtn').textContent = currentLang === 'de' ? '🇺🇸 English' : '🇩🇪 Deutsch';
+    document.querySelectorAll('[data-en]').forEach(el => {
+      el.textContent = el.getAttribute(currentLang === 'de' ? 'data-de' : 'data-en');
+    });
+  }
+  function toggleLang() {
+    currentLang = currentLang === 'de' ? 'en' : 'de';
+    applyLang();
+  }
+  applyLang();
+
+  function openCheckout(plan) {
+    document.getElementById('planSelect').value = plan;
+    updatePlanSummary();
+    document.getElementById('checkoutStatus').style.display = 'none';
+    document.getElementById('checkoutModal').classList.add('open');
+  }
+  function closeCheckout() {
+    document.getElementById('checkoutModal').classList.remove('open');
+  }
+  function updatePlanSummary() {
+    const p = PLAN_PRICES[document.getElementById('planSelect').value] || PLAN_PRICES.pro_lifetime;
+    document.getElementById('usdcAmountHint').textContent = (currentLang === 'de' ? 'Betrag: ' : 'Amount: ') + p.usdc;
+    const subj = encodeURIComponent(`SEPA Invoice Request: ${p.name} (${p.eur})`);
+    document.getElementById('sepaMailFallback').href = `mailto:chefmachine@live.com?subject=${subj}`;
+  }
+  function switchPayTab(tab) {
+    document.getElementById('paneUsdc').style.display = tab === 'usdc' ? 'block' : 'none';
+    document.getElementById('paneFiat').style.display = tab === 'fiat' ? 'block' : 'none';
+    document.getElementById('tabUsdcBtn').classList.toggle('active', tab === 'usdc');
+    document.getElementById('tabFiatBtn').classList.toggle('active', tab === 'fiat');
+  }
+  function showStatus(msg, ok) {
+    const box = document.getElementById('checkoutStatus');
+    box.style.display = 'block';
+    box.style.background = ok ? 'rgba(34,197,94,0.16)' : 'rgba(245,158,11,0.16)';
+    box.style.border = ok ? '1px solid #22c55e' : '1px solid #f59e0b';
+    box.innerHTML = msg;
+  }
+
+  async function claimUsdcLicense() {
+    const email = document.getElementById('buyerEmail').value.trim();
+    const tx = document.getElementById('txHashInput').value.trim();
+    const plan = document.getElementById('planSelect').value;
+    const waiver = document.getElementById('waiverCheck').checked;
+    if (!waiver) return showStatus(currentLang === 'de' ? 'Bitte bestätige zuerst das Widerrufs-Häkchen (§ 356 Abs. 5 BGB).' : 'Please check the digital delivery consent box first.', false);
+    if (!email.includes('@')) return showStatus(currentLang === 'de' ? 'Bitte gültige E-Mail eingeben.' : 'Please enter a valid email address.', false);
+    if (!tx.startsWith('0x') || tx.length < 64) return showStatus(currentLang === 'de' ? 'Bitte gültigen Base-TX-Hash (0x…) eingeben.' : 'Please paste a valid 66-character Base TX hash (0x…).', false);
+
+    showStatus(currentLang === 'de' ? 'Prüfe Base-Mainnet-Zahlung…' : 'Verifying Base Mainnet transaction…', true);
+    try {
+      const r = await fetch('/api/v1/diskslim/claim-usdc-license', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ email, tx_hash: tx, plan, withdrawal_waiver_accepted: true })
+      });
+      const d = await r.json();
+      if (r.ok && d.license_key) {
+        showStatus(`<strong>✓ License Issued (${d.plan_label}):</strong><br/><code style="display:block;margin-top:6px;padding:8px;background:#040a10;border-radius:6px;color:#5eead4;">${d.license_key}</code>`, true);
+      } else {
+        showStatus(d.message || d.error || 'Verification failed.', false);
+      }
+    } catch (e) {
+      showStatus('Network error: ' + e.message, false);
+    }
+  }
+
+  async function startFiatCheckout() {
+    const email = document.getElementById('buyerEmail').value.trim();
+    const plan = document.getElementById('planSelect').value;
+    const waiver = document.getElementById('waiverCheck').checked;
+    if (!waiver) return showStatus(currentLang === 'de' ? 'Bitte bestätige zuerst das Widerrufs-Häkchen (§ 356 Abs. 5 BGB).' : 'Please check the digital delivery consent box first.', false);
+    if (!email.includes('@')) return showStatus(currentLang === 'de' ? 'Bitte gültige E-Mail eingeben.' : 'Please enter a valid email address.', false);
+    try {
+      const r = await fetch('/api/v1/diskslim/create-fiat-checkout', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ email, plan, withdrawal_waiver_accepted: true })
+      });
+      const d = await r.json();
+      if (r.ok && d.checkout_url) {
+        window.location.href = d.checkout_url;
+      } else {
+        showStatus((d.message || 'Direct card gateway pending') + ' — click the SEPA Invoice button below for instant bank transfer checkout.', false);
+      }
+    } catch (e) {
+      showStatus('Error: ' + e.message, false);
+    }
+  }
+</script>
+</body>
+</html>

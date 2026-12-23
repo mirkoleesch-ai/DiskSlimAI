@@ -154,7 +154,8 @@ actor SafeCleanupExecutor {
 
     func moveSelectedItemsToTrash(
         _ items: [ReclaimableItem],
-        isProUnlocked: Bool,
+        licenseState: DiskSlimLicenseState,
+        isExternalDriveCleanup: Bool = false,
         homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path
     ) -> CleanupExecutionOutcome {
         var history = loadHistory()
@@ -170,8 +171,41 @@ actor SafeCleanupExecutor {
             )
         }
 
-        let totalRequestedBytes = selected.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        if !isProUnlocked {
+        // Enforce Restricted 5-Day Trial feature boundaries!
+        if !licenseState.isPaidPro {
+            if licenseState.isTrialExpired {
+                return CleanupExecutionOutcome(
+                    ok: false,
+                    movedCount: 0,
+                    bytesReclaimed: 0,
+                    hitFreeQuotaPaywall: true,
+                    skippedReasons: ["5-Day Free Trial has ended — unlock Pro Cleaner (€19) to clean files."],
+                    updatedHistory: history
+                )
+            }
+            if isExternalDriveCleanup {
+                return CleanupExecutionOutcome(
+                    ok: false,
+                    movedCount: 0,
+                    bytesReclaimed: 0,
+                    hitFreeQuotaPaywall: true,
+                    skippedReasons: ["External Drive Cleanup is a Pro Cleaner feature (€19)."],
+                    updatedHistory: history
+                )
+            }
+            let hasProOnlyCategory = selected.contains { !licenseState.canCleanCategory($0.category) }
+            if hasProOnlyCategory {
+                return CleanupExecutionOutcome(
+                    ok: false,
+                    movedCount: 0,
+                    bytesReclaimed: 0,
+                    hitFreeQuotaPaywall: true,
+                    skippedReasons: ["AI Models, Developer/Xcode Bloat & SHA-256 Duplicates require Pro Cleaner (€19) — Restricted Trial includes Basic & Browser Caches."],
+                    updatedHistory: history
+                )
+            }
+
+            let totalRequestedBytes = selected.reduce(Int64(0)) { $0 + $1.sizeBytes }
             let remainingFree = max(0, DiskSlimLicenseState.freeQuotaBytes - history.freeTierBytesUsed)
             if totalRequestedBytes > remainingFree {
                 return CleanupExecutionOutcome(
@@ -179,7 +213,7 @@ actor SafeCleanupExecutor {
                     movedCount: 0,
                     bytesReclaimed: 0,
                     hitFreeQuotaPaywall: true,
-                    skippedReasons: ["Selection exceeds remaining 2.0 GB free starter quota."],
+                    skippedReasons: ["Selection exceeds remaining 2.0 GB trial cleanup allowance."],
                     updatedHistory: history
                 )
             }
@@ -210,7 +244,7 @@ actor SafeCleanupExecutor {
 
         if reclaimed > 0 {
             history.totalBytesReclaimedLifetime += reclaimed
-            if !isProUnlocked {
+            if !licenseState.isPaidPro {
                 history.freeTierBytesUsed += reclaimed
             }
             history.totalCleanupRuns += 1
