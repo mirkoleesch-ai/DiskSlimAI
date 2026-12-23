@@ -58,6 +58,16 @@ enum CopyProtectionGuard {
     // MARK: - 2. Immutable Mac Hardware Identity (`IOPlatformUUID`)
 
     static func hardwareMachineUUID() -> String {
+        // 1. Primary: Kernel `gethostuuid` syscall (returns hardware IOPlatformUUID reliably even inside App Sandbox!)
+        var uuidBytes = [UInt8](repeating: 0, count: 16)
+        var wait = timespec(tv_sec: 1, tv_nsec: 0)
+        if Darwin.gethostuuid(&uuidBytes, &wait) == 0 {
+            let str = NSUUID(uuidBytes: uuidBytes).uuidString.uppercased()
+            if !str.isEmpty && str != "00000000-0000-0000-0000-000000000000" {
+                return str
+            }
+        }
+        // 2. Fallback: IORegistry `IOPlatformExpertDevice`
         let expert = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
         guard expert != 0 else { return "FALLBACK-MAC-HW" }
         defer { IOObjectRelease(expert) }

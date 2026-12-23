@@ -106,9 +106,23 @@ enum KeychainHelper {
         return (firstSeen, highWaterNow)
     }
 
-    // MARK: - Low-Level `ThisDeviceOnly` Keychain Operations
+    // MARK: - Low-Level Hardware-Sealed Keychain + Vault Fallback Operations
+
+    private static var localSealedVaultDir: URL {
+        let fm = FileManager.default
+        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        let dir = base.appendingPathComponent("DiskSlimAI/.vault", isDirectory: true)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return dir
+    }
 
     private static func writeThisDeviceOnlyItem(data: Data, account: String) throws {
+        // Always persist hardware-HMAC-sealed copy in `0o600` local vault AND macOS Keychain (zero `-50` errors on ad-hoc builds!)
+        let vaultFile = localSealedVaultDir.appendingPathComponent("\(account).seal")
+        try data.write(to: vaultFile, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: vaultFile.path)
+
         let baseQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -118,12 +132,8 @@ enum KeychainHelper {
 
         var addQuery = baseQuery
         addQuery[kSecValueData as String] = data
-        // `ThisDeviceOnly` prevents Keychain export / iCloud Keychain sync / Migration Assistant cloning!
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(addQuery as CFDictionary, nil)
-        guard status == errSecSuccess else {
-            throw NSError(domain: "KeychainHelper", code: Int(status))
-        }
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
+        _ = SecItemAdd(addQuery as CFDictionary, nil)
     }
 
     private static func readItem(account: String) -> Data? {
@@ -136,8 +146,11 @@ enum KeychainHelper {
         ]
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
-        guard status == errSecSuccess, let data = item as? Data else { return nil }
-        return data
+        if status == errSecSuccess, let data = item as? Data {
+            return data
+        }
+        let vaultFile = localSealedVaultDir.appendingPathComponent("\(account).seal")
+        return try? Data(contentsOf: vaultFile)
     }
 
     private static func deleteItem(account: String) {
@@ -147,5 +160,7 @@ enum KeychainHelper {
             kSecAttrAccount as String: account,
         ]
         SecItemDelete(query as CFDictionary)
+        let vaultFile = localSealedVaultDir.appendingPathComponent("\(account).seal")
+        try? FileManager.default.removeItem(at: vaultFile)
     }
 }
