@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """
-Offline Ed25519 License Key Generator for DiskSlim AI (`DSPRO-…`) & Mac Power-Suite Bundle (`MSBUN-…`).
-
-Shares the Mirko Leesch Publisher Ed25519 seed from `../MacGuardianAI/.license_keys/ed25519_private_seed.hex`
-(if present) or local `.license_keys/` so one publisher identity signs both standalone & bundle keys
-while strictly scoping `payload.product` (`com.diskslim.ai` vs `com.mirkoleesch.macsuite.bundle`).
+Offline Ed25519 License Key Generator for DiskSlim AI:
+- `DSPRO-…` (`pro_lifetime` €19 / `pro_team` €29): Unlimited Pro Cleaner (without File Recovery)
+- `DSREC-…` (`pro_recovery` +€15 Add-On / €34 Complete, or `pro_team_recovery`): Pro Cleaner + File Recovery & Binary Reconstruction
+- `MSBUN-…` (`--bundle`): MacGuardian AI + DiskSlim AI + File Recovery Ultimate Suite Bundle
 """
 
 from __future__ import annotations
@@ -60,10 +59,24 @@ def load_seed() -> bytes:
     return seed
 
 
-def sign_diskslim_license(email: str, plan: str = "pro_lifetime", bundle: bool = False, seats: int = 1) -> tuple[str, str]:
+def sign_diskslim_license(
+    email: str,
+    plan: str = "pro_lifetime",
+    bundle: bool = False,
+    seats: int = 1,
+) -> tuple[str, str]:
     seed = load_seed()
-    product = "com.mirkoleesch.macsuite.bundle" if bundle else "com.diskslim.ai"
-    prefix = "MSBUN-" if bundle else "DSPRO-"
+    is_recovery = plan in ("pro_recovery", "pro_team_recovery")
+    if bundle:
+        product = "com.mirkoleesch.macsuite.bundle"
+        prefix = "MSBUN-"
+    elif is_recovery:
+        product = "com.diskslim.ai.recovery"
+        prefix = "DSREC-"
+    else:
+        product = "com.diskslim.ai"
+        prefix = "DSPRO-"
+
     payload = {
         "v": 1,
         "product": product,
@@ -81,12 +94,16 @@ def sign_diskslim_license(email: str, plan: str = "pro_lifetime", bundle: bool =
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--email", required=True)
-    ap.add_argument("--plan", default="pro_lifetime", choices=["pro_lifetime", "pro_team"])
+    ap.add_argument(
+        "--plan",
+        default="pro_lifetime",
+        choices=["pro_lifetime", "pro_team", "pro_recovery", "pro_team_recovery"],
+    )
     ap.add_argument("--bundle", action="store_true", help="Issue MSBUN-… Mac Power-Suite Bundle key")
     args = ap.parse_args()
-    seats = 3 if args.plan == "pro_team" else 1
+    seats = 3 if "team" in args.plan else 1
     token, pub = sign_diskslim_license(args.email, plan=args.plan, bundle=args.bundle, seats=seats)
-    print(json.dumps({"license_key": token, "public_key_hex": pub, "bundle": args.bundle}, indent=2))
+    print(json.dumps({"license_key": token, "public_key_hex": pub, "plan": args.plan, "bundle": args.bundle}, indent=2))
     return 0
 
 

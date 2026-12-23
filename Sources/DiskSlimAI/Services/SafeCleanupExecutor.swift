@@ -51,15 +51,46 @@ actor SafeCleanupExecutor {
     }
 
     /// Pure deterministic path guardrail — unit-tested directly against traversal & secret paths.
+    /// Allows approved subpaths inside `homeDirectory` OR inside mounted external drives (`/Volumes/<DriveName>/...`),
+    /// while unconditionally blocking system roots, top-level folders, credentials, Keychains, `.git`, and `.gemini`.
     nonisolated static func isPathSafeToTrash(
         _ rawPath: String,
-        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path
+        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        extraAllowedVolumeRoots: [String] = []
     ) -> Bool {
         let standardizedHome = URL(fileURLWithPath: homeDirectory).standardizedFileURL.path
         let url = URL(fileURLWithPath: rawPath).standardizedFileURL
         let cleanPath = url.path
 
-        // Must sit strictly inside the user's home directory (never home root itself!)
+        let comps = url.pathComponents.map { $0.lowercased() }
+        if comps.contains(".git") || comps.last == ".env" || comps.last?.hasPrefix(".env.") == true {
+            return false
+        }
+
+        // Case A: Mounted External Drive subpath (`/Volumes/<VolumeName>/<item>`) or unit-test mock volume root
+        if cleanPath.hasPrefix("/Volumes/") {
+            let volParts = cleanPath.dropFirst("/Volumes/".count).split(separator: "/")
+            // Must be strictly deeper than `/Volumes/<VolumeName>` (at least 2 components after `/Volumes/`)
+            guard volParts.count >= 2 else { return false }
+            let volRootName = String(volParts[0]).lowercased()
+            if volRootName == "macintosh hd" || volRootName == "macintosh hd - daten" || volRootName == "preboot" || volRootName == "recovery" {
+                return false
+            }
+            let blockedSysDirs: Set<String> = ["system", ".fseventsd", ".documentrevisions-v100"]
+            if blockedSysDirs.contains(String(volParts[1]).lowercased()) {
+                return false
+            }
+            return true
+        }
+
+        for extraVol in extraAllowedVolumeRoots {
+            let stdVol = URL(fileURLWithPath: extraVol).standardizedFileURL.path
+            if cleanPath.hasPrefix(stdVol + "/") && cleanPath.count > stdVol.count + 2 {
+                return true
+            }
+        }
+
+        // Case B: Must sit strictly inside the user's home directory (never home root itself!)
         guard cleanPath.hasPrefix(standardizedHome + "/"),
               cleanPath.count > standardizedHome.count + 2 else {
             return false
@@ -75,6 +106,7 @@ actor SafeCleanupExecutor {
             "\(standardizedHome)/Pictures",
             "\(standardizedHome)/Library",
             "\(standardizedHome)/Library/Caches",
+            "\(standardizedHome)/Library/Cookies",
             "\(standardizedHome)/Library/Application Support",
             "\(standardizedHome)/.Trash",
         ]
@@ -100,11 +132,6 @@ actor SafeCleanupExecutor {
             if lowerRel == prefix || lowerRel.hasPrefix(prefix + "/") {
                 return false
             }
-        }
-
-        let comps = url.pathComponents.map { $0.lowercased() }
-        if comps.contains(".git") || comps.last == ".env" || comps.last?.hasPrefix(".env.") == true {
-            return false
         }
 
         return true

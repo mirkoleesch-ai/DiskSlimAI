@@ -4,6 +4,7 @@ import Foundation
 
 enum CleanupCategory: String, CaseIterable, Identifiable, Codable, Sendable {
     case everydayMac = "everyday"
+    case cookiesAndBrowser = "cookies_browser"
     case aiModels = "ai_models"
     case devCaches = "dev_caches"
     case duplicates = "duplicates"
@@ -13,6 +14,7 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Codable, Sendable {
     var symbolName: String {
         switch self {
         case .everydayMac: return "sparkles.rectangle.stack.fill"
+        case .cookiesAndBrowser: return "globe.badge.chevron.backward"
         case .aiModels: return "brain.head.profile"
         case .devCaches: return "hammer.circle.fill"
         case .duplicates: return "doc.on.doc.fill"
@@ -27,8 +29,12 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .everydayMac:
             return lang == .de
-                ? "App-Caches, alte .dmg/.pkg-Installer, Logs & Browser-Ballast"
-                : "Safe app caches, old .dmg/.pkg installers, crash logs & browser bloat"
+                ? "App-Caches, alte .dmg/.pkg-Installer, Diagnose-Logs & App-Reste"
+                : "Safe app caches, old .dmg/.pkg installers, crash logs & app leftovers"
+        case .cookiesAndBrowser:
+            return lang == .de
+                ? "Browser- & ServiceWorker-Caches (sicher) + Cookie-Speicher (Logins geschützt)"
+                : "Browser & ServiceWorker caches (safe) + Cookie stores (logins protected by default)"
         case .aiModels:
             return lang == .de
                 ? "Ollama, HuggingFace, LM Studio, MLX & Whisper/PyTorch-Modelle"
@@ -103,12 +109,139 @@ struct CleanupHistoryState: Codable, Sendable {
     var lastCleanupISO: String? = nil
 }
 
-// MARK: - Commercial License Models (2 GB Free Cleanup + €19 Lifetime Pro)
+// MARK: - MacGuardian AI Two-App Ecosystem Cooperation Models
+
+struct MacGuardianCoopStatus: Sendable, Equatable {
+    var isInstalled: Bool = false
+    var isRunning: Bool = false
+    var appBundlePath: String? = nil
+    var installedVersion: String? = nil
+    var loggedIncidentsCount: Int = 0
+    var dynamicSignatureCount: Int = 0
+    var extraSuspiciousMarkers: [String] = []
+
+    var shouldRecommendDownload: Bool {
+        !isInstalled
+    }
+}
+
+// MARK: - Intelligent Search Models (`SmartSearchEngine`)
+
+struct SmartSearchResultItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let locationLabel: String
+    let path: String
+    let sizeBytes: Int64
+    let daysOld: Int
+    let kindBadge: String
+    let safety: SafetyConfidence
+    var isSelected: Bool
+
+    var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
+    }
+}
+
+// MARK: - External Hard Drive / USB / SD Security + Cleanup Models
+
+struct ExternalVolumeInfo: Identifiable, Hashable, Sendable {
+    var id: String { path }
+    let name: String
+    let path: String
+    let totalBytes: Int64
+    let availableBytes: Int64
+    let fileSystemType: String
+
+    var formattedAvailable: String {
+        ByteCountFormatter.string(fromByteCount: availableBytes, countStyle: .file)
+    }
+
+    var formattedTotal: String {
+        ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
+    }
+}
+
+struct ExternalThreatFinding: Identifiable, Hashable, Sendable {
+    let id: String
+    let fileName: String
+    let originalPath: String
+    let threatType: String
+    let detail: String
+    var isNeutralized: Bool
+    var quarantinePath: String?
+}
+
+struct ExternalDriveScanReport: Sendable, Equatable {
+    let volume: ExternalVolumeInfo
+    let scannedAt: Date
+    let cooperatedWithMacGuardian: Bool
+    let recommendMacGuardianDownload: Bool
+    var securityPrecheckCompleted: Bool
+    var threats: [ExternalThreatFinding]
+    var threatsNeutralizedCount: Int
+    var reclaimableItems: [ReclaimableItem]
+
+    var totalReclaimableBytes: Int64 {
+        reclaimableItems.reduce(0) { $0 + $1.sizeBytes }
+    }
+
+    var hasUnresolvedThreats: Bool {
+        threats.contains { !$0.isNeutralized }
+    }
+}
+
+// MARK: - Paid-Surcharge File Recovery & Binary Reconstruction Models
+
+enum RecoverySourceKind: String, Codable, Sendable {
+    case localTrash = "macOS Trash"
+    case externalTrash = "External Drive .Trashes"
+    case autosaveBuffer = "Orphaned AutoSave / Temp"
+    case carvedMagicBytes = "Deep Binary Reconstruction"
+    case apfsSnapshotInfo = "APFS Local Snapshot"
+
+    func localizedLabel(lang: AppLanguage) -> String {
+        switch self {
+        case .localTrash:
+            return lang == .de ? "Gelöscht (Papierkorb)" : "Deleted (macOS Trash)"
+        case .externalTrash:
+            return lang == .de ? "Externe Festplatte (.Trashes)" : "External Drive (.Trashes)"
+        case .autosaveBuffer:
+            return lang == .de ? "Verwaister AutoSave / Crash-Puffer" : "Orphaned AutoSave / Crash Buffer"
+        case .carvedMagicBytes:
+            return lang == .de ? "Binär-Rekonstruktion (Magic-Bytes)" : "Binary Reconstruction (Magic-Bytes)"
+        case .apfsSnapshotInfo:
+            return lang == .de ? "Lokaler APFS-Snapshot" : "Local APFS Snapshot"
+        }
+    }
+}
+
+struct RecoverableFileItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let fileName: String
+    let fileExtension: String
+    let sizeBytes: Int64
+    let originSource: RecoverySourceKind
+    let sourcePath: String
+    let carveOffset: Int?
+    let carveLength: Int?
+    let integrityPercent: Int
+    let deletedOrModifiedDate: Date?
+    var isSelected: Bool
+
+    var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
+    }
+}
+
+// MARK: - Commercial License Models (2 GB Free • €19 Pro Cleaner • +€15 Paid Data Recovery Add-On)
 
 enum DiskSlimPlan: String, Codable, Sendable {
     case freeStarter = "Free (2 GB Quota)"
-    case proLifetime = "Pro Lifetime"
-    case proTeam = "Pro Team (3 Macs)"
+    case proLifetime = "Pro Cleaner"
+    case proTeam = "Pro Cleaner Team (3 Macs)"
+    case proPlusRecovery = "Pro+ Data Recovery"
+    case proTeamRecovery = "Pro Team + Recovery (3 Macs)"
     case macSuiteBundle = "Mac Power-Suite Bundle"
 }
 
@@ -119,10 +252,27 @@ struct DiskSlimLicenseState: Sendable, Equatable {
     var licensedEmail: String? = nil
     var licenseKeyMasked: String? = nil
     var freeBytesUsed: Int64 = 0
-    var validationMessage: String = "2.0 GB free cleanup included — unlock unlimited 1-click cleanup for €19 one-time (no subscription)."
+    var validationMessage: String = "2.0 GB free cleanup included — Pro Cleaner €19 • Data Recovery Add-On +€15 (no subscription)."
 
+    /// Unlocks unlimited disk, browser/cookie & external drive cleanup.
     var isPaidPro: Bool {
-        plan == .proLifetime || plan == .proTeam || plan == .macSuiteBundle
+        switch plan {
+        case .freeStarter:
+            return false
+        case .proLifetime, .proTeam, .proPlusRecovery, .proTeamRecovery, .macSuiteBundle:
+            return true
+        }
+    }
+
+    /// Strictly requires the paid Recovery surcharge tier (`DSREC-…` / `pro_recovery` / `MSBUN-…` Ultimate Suite).
+    /// Standard €19 `DSPRO-…` (`pro_lifetime` / `pro_team`) does NOT unlock file recovery & binary reconstruction!
+    var isRecoveryUnlocked: Bool {
+        switch plan {
+        case .proPlusRecovery, .proTeamRecovery, .macSuiteBundle:
+            return true
+        case .freeStarter, .proLifetime, .proTeam:
+            return false
+        }
     }
 
     var freeBytesRemaining: Int64 {

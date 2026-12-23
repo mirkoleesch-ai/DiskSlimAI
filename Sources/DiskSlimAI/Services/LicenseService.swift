@@ -1,13 +1,16 @@
 import CryptoKit
 import Foundation
 
-/// Cryptographic Offline Ed25519 License Engine for DiskSlim AI (`DSPRO-…` & `MSBUN-…` Bundle).
+/// Cryptographic Offline Ed25519 License Engine for DiskSlim AI:
+/// - `DSPRO-…` (`pro_lifetime` €19 / `pro_team` €29): Unlocks unlimited storage, cookie & external drive cleanup (`isPaidPro = true`, `isRecoveryUnlocked = false`).
+/// - `DSREC-…` (`pro_recovery` +€15 Add-On / €34 Complete, or `pro_team_recovery`): Unlocks BOTH Pro cleanup AND File Recovery & Binary Reconstruction (`isRecoveryUnlocked = true`).
+/// - `MSBUN-…` (`com.mirkoleesch.macsuite.bundle`): MacGuardian AI + DiskSlim AI + Data Recovery Ultimate Bundle (`isRecoveryUnlocked = true`).
 enum LicenseService {
-    /// Mirko Leesch Publisher 32-byte Ed25519 public key (shared across MacGuardian & DiskSlim Suite;
-    /// signed JSON `product` claim strictly isolates single-app vs. suite bundle licenses).
+    /// Mirko Leesch Publisher 32-byte Ed25519 public key.
     static let publicKeyHex = "a6fed468d9c4f4f74d2a594db0cbf5ad6aa09c4e49aedd1ac7273923c5ec69bb"
 
     static let purchaseCheckoutURL = URL(string: "https://macguardian.baseguard402.xyz/diskslim#pricing")!
+    static let recoveryAddonCheckoutURL = URL(string: "https://macguardian.baseguard402.xyz/diskslim#recovery-addon")!
 
     private struct SignedPayload: Codable {
         let v: Int
@@ -33,25 +36,26 @@ enum LicenseService {
             licensedEmail: nil,
             licenseKeyMasked: nil,
             freeBytesUsed: freeBytesUsed,
-            validationMessage: "Free Starter active (\(remStr) of 2.0 GB free cleanup left). Unlock unlimited lifetime cleanup for €19 — no subscription."
+            validationMessage: "Free Starter active (\(remStr) of 2.0 GB free cleanup left). Pro Cleaner €19 • Data Recovery Add-On +€15 — no subscription."
         )
     }
 
     static func activateLicenseKey(_ rawInput: String, freeBytesUsed: Int64) -> (ok: Bool, state: DiskSlimLicenseState, message: String) {
         let cleaned = rawInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else {
-            return (false, currentState(freeBytesUsed: freeBytesUsed), "Please enter a valid license key (DSPRO-… or MSBUN-…).")
+            return (false, currentState(freeBytesUsed: freeBytesUsed), "Please enter a valid license key (DSPRO-…, DSREC-…, or MSBUN-…).")
         }
         guard let verified = verifyOfflineEd25519Token(cleaned, freeBytesUsed: freeBytesUsed) else {
             return (
                 false,
                 currentState(freeBytesUsed: freeBytesUsed),
-                "Invalid or mismatched signature. Expected a DiskSlim AI key (DSPRO-…) or Mac Suite Bundle key (MSBUN-…)."
+                "Invalid or mismatched signature. Expected DSPRO-… (Cleaner), DSREC-… (Recovery Add-On), or MSBUN-… (Suite Bundle)."
             )
         }
         do {
             try KeychainHelper.saveLicenseToken(cleaned)
-            return (true, verified, "DiskSlim AI \(verified.plan.rawValue) activated offline (\(verified.licensedEmail ?? "Pro")).")
+            let recNote = verified.isRecoveryUnlocked ? " (incl. Data Recovery & Reconstruction ✓)" : " (Cleaner Pro ✓)"
+            return (true, verified, "DiskSlim AI \(verified.plan.rawValue)\(recNote) activated offline (\(verified.licensedEmail ?? "Pro")).")
         } catch {
             return (false, currentState(freeBytesUsed: freeBytesUsed), "Keychain error: \(error.localizedDescription)")
         }
@@ -65,10 +69,9 @@ enum LicenseService {
     static func verifyOfflineEd25519Token(_ rawToken: String, freeBytesUsed: Int64 = 0) -> DiskSlimLicenseState? {
         let trimmed = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
         let upper = trimmed.uppercased()
+        let isRecoveryPrefix = upper.hasPrefix("DSREC-")
         let body: String
-        if upper.hasPrefix("DSPRO-") {
-            body = String(trimmed.dropFirst(6))
-        } else if upper.hasPrefix("MSBUN-") {
+        if upper.hasPrefix("DSPRO-") || isRecoveryPrefix || upper.hasPrefix("MSBUN-") {
             body = String(trimmed.dropFirst(6))
         } else {
             return nil
@@ -86,10 +89,20 @@ enum LicenseService {
             return nil
         }
 
-        // Strict product scope check: only DiskSlim AI or Mac Power-Suite Bundle keys are accepted
         let isSingleProduct = (payload.product == "com.diskslim.ai")
+        let isRecoveryProduct = (payload.product == "com.diskslim.ai.recovery")
         let isSuiteBundle = (payload.product == "com.mirkoleesch.macsuite.bundle")
-        guard isSingleProduct || isSuiteBundle else {
+        guard isSingleProduct || isRecoveryProduct || isSuiteBundle else {
+            return nil
+        }
+
+        // Prevent prefix spoofing: wrapping a base `pro_lifetime` payload in `DSREC-` must NOT unlock recovery unless signed payload explicitly carries recovery/bundle!
+        let signedHasRecovery = isSuiteBundle
+            || isRecoveryProduct
+            || payload.plan == "pro_recovery"
+            || payload.plan == "pro_team_recovery"
+            || payload.plan == "suite_ultimate"
+        if isRecoveryPrefix && !signedHasRecovery {
             return nil
         }
 
@@ -100,22 +113,28 @@ enum LicenseService {
             }
         }
 
+        let isTeam = payload.plan.contains("team") || (payload.seats ?? 1) >= 3
         let resolvedPlan: DiskSlimPlan
         if isSuiteBundle {
             resolvedPlan = .macSuiteBundle
-        } else if payload.plan == "pro_team" || (payload.seats ?? 1) >= 3 {
+        } else if signedHasRecovery {
+            resolvedPlan = isTeam ? .proTeamRecovery : .proPlusRecovery
+        } else if isTeam {
             resolvedPlan = .proTeam
         } else {
             resolvedPlan = .proLifetime
         }
 
-        let seats = payload.seats ?? (resolvedPlan == .proTeam ? 3 : 1)
+        let seats = payload.seats ?? (isTeam ? 3 : 1)
+        let recoveryBadge = resolvedPlan == .proPlusRecovery || resolvedPlan == .proTeamRecovery || resolvedPlan == .macSuiteBundle
+            ? " • Data Recovery Unlocked ✓"
+            : " • File Recovery Add-On optional (+€15)"
         return DiskSlimLicenseState(
             plan: resolvedPlan,
             licensedEmail: payload.email,
             licenseKeyMasked: maskKey(trimmed),
             freeBytesUsed: freeBytesUsed,
-            validationMessage: "Verified offline via Apple CryptoKit Ed25519 (\(seats) Mac\(seats == 1 ? "" : "s") • Lifetime • Zero Telemetry)."
+            validationMessage: "Verified offline via Apple CryptoKit Ed25519 (\(seats) Mac\(seats == 1 ? "" : "s") • Lifetime\(recoveryBadge))."
         )
     }
 

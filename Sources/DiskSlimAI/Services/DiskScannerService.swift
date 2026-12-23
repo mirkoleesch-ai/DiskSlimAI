@@ -16,6 +16,19 @@ enum DiskScannerService {
         "metadata",
     ]
 
+    /// Browser cache directories inside `~/Library/Caches` handled by `scanCookiesAndBrowserBloat` so they aren't double-counted.
+    private static let browserCacheFolderNames: Set<String> = [
+        "Google",
+        "BraveSoftware",
+        "Arc",
+        "company.thebrowser.Browser",
+        "Firefox",
+        "org.mozilla.firefox",
+        "Microsoft Edge",
+        "com.microsoft.edgemac",
+        "com.operasoftware.Opera",
+    ]
+
     /// Developer caches inside `~/Library/Caches` categorized under `devCaches` instead of `everydayMac`.
     private static let devCacheFolderNames: Set<String> = [
         "Homebrew",
@@ -53,7 +66,7 @@ enum DiskScannerService {
         )
     }
 
-    /// Runs a complete 4-category scan rooted at `homeDir` (customizable for deterministic unit tests!).
+    /// Runs a complete 5-category scan rooted at `homeDir` (customizable for deterministic unit tests!).
     static func performFullScan(
         homeDir: URL = FileManager.default.homeDirectoryForCurrentUser,
         minDuplicateSizeBytes: Int64 = 15 * 1024 * 1024,
@@ -61,11 +74,12 @@ enum DiskScannerService {
     ) async -> [ReclaimableItem] {
         let canonicalHome = homeDir.resolvingSymlinksInPath()
         async let everyday = scanEverydayMacBloat(homeDir: canonicalHome)
+        async let cookiesBrowser = scanCookiesAndBrowserBloat(homeDir: canonicalHome)
         async let ai = scanAIModelBloat(homeDir: canonicalHome)
         async let dev = scanDeveloperBloat(homeDir: canonicalHome, staleNodeModulesDays: staleNodeModulesDays)
         async let dups = scanLargeDuplicates(homeDir: canonicalHome, minSizeBytes: minDuplicateSizeBytes)
 
-        let combined = await (everyday + ai + dev + dups)
+        let combined = await (everyday + cookiesBrowser + ai + dev + dups)
         return combined.sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
@@ -81,7 +95,7 @@ enum DiskScannerService {
             for child in children {
                 let name = child.lastPathComponent
                 let lower = name.lowercased()
-                if devCacheFolderNames.contains(name) { continue }
+                if devCacheFolderNames.contains(name) || browserCacheFolderNames.contains(name) { continue }
                 if protectedAppleCachePrefixes.contains(where: { lower.hasPrefix($0) }) { continue }
 
                 let (bytes, latestDate) = directorySizeAndLatestDate(at: child, maxFiles: 12_000)
@@ -183,6 +197,118 @@ enum DiskScannerService {
                     )
                 )
             }
+        }
+
+        return items
+    }
+
+    // MARK: - 1B. Cookie-, Tracking- & Browser-Website-Data Caches (Safe Caches Auto-Selected, Active Login Cookies Protected!)
+
+    static func scanCookiesAndBrowserBloat(homeDir: URL) -> [ReclaimableItem] {
+        var items: [ReclaimableItem] = []
+        let fm = FileManager.default
+
+        // A. Safe HTTP, ServiceWorker, GPUShader & WebKit WebsiteData Caches (Safe to clear without losing active logins!)
+        let safeBrowserCacheTargets: [(String, String, String)] = [
+            ("Library/Caches/Google/Chrome", "Google Chrome HTTP & Media Cache", "Safe browser cache • Keeps logins & passwords intact"),
+            ("Library/Application Support/Google/Chrome/Default/Service Worker/CacheStorage", "Chrome ServiceWorker Offline Bloat", "Background web-app cache • Safe to clear"),
+            ("Library/Application Support/Google/Chrome/Default/GPUCache", "Chrome WebGPU & Shader Cache", "Graphics shader cache • Rebuilds automatically"),
+            ("Library/Caches/BraveSoftware/Brave-Browser", "Brave Browser HTTP & Media Cache", "Safe browser cache • Keeps logins intact"),
+            ("Library/Application Support/BraveSoftware/Brave-Browser/Default/Service Worker/CacheStorage", "Brave ServiceWorker CacheStorage", "Background web-app cache • Safe to clear"),
+            ("Library/Caches/company.thebrowser.Browser", "Arc Browser HTTP & Media Cache", "Safe browser cache • Keeps Spaces & logins intact"),
+            ("Library/Application Support/Arc/User Data/Default/Service Worker/CacheStorage", "Arc ServiceWorker Offline Bloat", "Background web-app cache • Safe to clear"),
+            ("Library/Caches/Firefox", "Mozilla Firefox HTTP & Media Cache", "Safe browser cache • Keeps logins intact"),
+            ("Library/Caches/com.microsoft.edgemac", "Microsoft Edge HTTP & Media Cache", "Safe browser cache • Keeps logins intact"),
+            ("Library/Caches/com.operasoftware.Opera", "Opera HTTP & Media Cache", "Safe browser cache • Keeps logins intact"),
+            ("Library/WebKit/WebsiteData", "WebKit & Embedded Browser WebsiteData", "Cached WebKit storage & trackers • Safe to clear"),
+        ]
+
+        for (rel, title, subtitle) in safeBrowserCacheTargets {
+            let target = homeDir.appendingPathComponent(rel)
+            guard fm.fileExists(atPath: target.path) else { continue }
+            let (bytes, latestDate) = directorySizeAndLatestDate(at: target, maxFiles: 18_000)
+            guard bytes >= 512 * 1024 else { continue } // >= 512 KB
+            let days = daysBetween(latestDate, and: Date())
+            items.append(
+                ReclaimableItem(
+                    id: "browser_cache|\(target.path)",
+                    category: .cookiesAndBrowser,
+                    title: title,
+                    subtitle: subtitle,
+                    path: target.path,
+                    sizeBytes: bytes,
+                    lastAccessedDate: latestDate,
+                    daysSinceAccess: days,
+                    safety: .safeCache,
+                    isSelected: true,
+                    duplicateGroupHash: nil
+                )
+            )
+        }
+
+        // B. Cookie Databases & `.binarycookies` Stores — STRICTLY `Manual Opt-In` (`isSelected: false`) so active browser sessions stay logged in!
+        let cookiesDir = homeDir.appendingPathComponent("Library/Cookies", isDirectory: true)
+        if let cookieFiles = try? fm.contentsOfDirectory(
+            at: cookiesDir,
+            includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) {
+            for cf in cookieFiles where cf.pathExtension.lowercased() == "binarycookies" || cf.lastPathComponent.lowercased().contains("cookies") {
+                // Skip protected core Apple iCloud/Account cookies
+                let lower = cf.lastPathComponent.lowercased()
+                if lower.contains("apple.account") || lower.contains("icloud") || lower.contains("appleid") { continue }
+                guard let vals = try? cf.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]),
+                      vals.isRegularFile == true else { continue }
+                let sz = Int64(vals.fileSize ?? 0)
+                guard sz >= 16 * 1024 else { continue } // >= 16 KB cookie jar
+                let days = daysBetween(vals.contentModificationDate, and: Date())
+                items.append(
+                    ReclaimableItem(
+                        id: "cookie_bin|\(cf.path)",
+                        category: .cookiesAndBrowser,
+                        title: "Cookie Store: \(cf.lastPathComponent)",
+                        subtitle: "App/Web Cookie Database • Manual Opt-In (clearing logs out sessions)",
+                        path: cf.path,
+                        sizeBytes: sz,
+                        lastAccessedDate: vals.contentModificationDate,
+                        daysSinceAccess: days,
+                        safety: .manualOptIn,
+                        isSelected: false,
+                        duplicateGroupHash: nil
+                    )
+                )
+            }
+        }
+
+        let browserCookieDatabases: [(String, String)] = [
+            ("Library/Application Support/Google/Chrome/Default/Cookies", "Google Chrome Cookie & Tracker DB"),
+            ("Library/Application Support/BraveSoftware/Brave-Browser/Default/Cookies", "Brave Browser Cookie & Tracker DB"),
+            ("Library/Application Support/Arc/User Data/Default/Cookies", "Arc Browser Cookie & Tracker DB"),
+            ("Library/Application Support/Microsoft Edge/Default/Cookies", "Microsoft Edge Cookie & Tracker DB"),
+        ]
+        for (rel, title) in browserCookieDatabases {
+            let dbURL = homeDir.appendingPathComponent(rel)
+            guard fm.fileExists(atPath: dbURL.path),
+                  let vals = try? dbURL.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]),
+                  vals.isRegularFile == true else { continue }
+            let sz = Int64(vals.fileSize ?? 0)
+            guard sz >= 32 * 1024 else { continue }
+            let days = daysBetween(vals.contentModificationDate, and: Date())
+            items.append(
+                ReclaimableItem(
+                    id: "cookie_db|\(dbURL.path)",
+                    category: .cookiesAndBrowser,
+                    title: title,
+                    subtitle: "Browser Login & Tracking Cookies • Manual Opt-In Only (keeps active logins safe)",
+                    path: dbURL.path,
+                    sizeBytes: sz,
+                    lastAccessedDate: vals.contentModificationDate,
+                    daysSinceAccess: days,
+                    safety: .manualOptIn,
+                    isSelected: false,
+                    duplicateGroupHash: nil
+                )
+            )
         }
 
         return items

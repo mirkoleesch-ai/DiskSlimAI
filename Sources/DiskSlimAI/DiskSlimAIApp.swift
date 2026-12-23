@@ -35,9 +35,9 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
 
         viewModel.startTopBarMonitoring()
 
-        // Close popover cleanly when clicking outside
+        // Close popover cleanly when clicking outside (unless a system file panel is active)
         eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            guard let self, self.popover.isShown else { return }
+            guard let self, self.popover.isShown, NSApp.modalWindow == nil else { return }
             self.popover.performClose(nil)
         }
 
@@ -60,12 +60,12 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupPopover() {
-        popover.contentSize = NSSize(width: 650, height: 670)
+        popover.contentSize = NSSize(width: 690, height: 700)
         popover.behavior = .transient
         popover.animates = true
         popover.contentViewController = NSHostingController(
             rootView: MainDashboardView(vm: viewModel, isPopoverMode: true)
-                .frame(width: 650, height: 670)
+                .frame(width: 690, height: 700)
         )
     }
 
@@ -144,12 +144,12 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
         }
         let hosting = NSHostingController(
             rootView: MainDashboardView(vm: viewModel, isPopoverMode: false)
-                .frame(minWidth: 760, idealWidth: 880, minHeight: 620, idealHeight: 680)
+                .frame(minWidth: 820, idealWidth: 940, minHeight: 650, idealHeight: 720)
         )
         let win = NSWindow(contentViewController: hosting)
-        win.title = "DiskSlim AI — Apple Silicon & AI Storage Saver"
+        win.title = "DiskSlim AI v1.1 — Storage Cleaner, MacGuardian Co-Pilot & Data Recovery"
         win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        win.setContentSize(NSSize(width: 880, height: 680))
+        win.setContentSize(NSSize(width: 940, height: 720))
         win.center()
         win.isReleasedWhenClosed = false
         self.detachedWindow = win
