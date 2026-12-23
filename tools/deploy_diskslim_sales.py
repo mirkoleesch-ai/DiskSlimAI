@@ -23,7 +23,7 @@ import ssh_fast  # type: ignore  # noqa: E402
 
 REMOTE_DS_DIR = "/home/mike/diskslim-web"
 REMOTE_MG_DIR = "/home/mike/macguardian-web"
-ZIP_NAME = "DiskSlim-AI-1.2.0-macOS-arm64.zip"
+ZIP_NAME = "DiskSlim-AI-1.2.1-macOS-arm64.zip"
 
 
 def main() -> int:

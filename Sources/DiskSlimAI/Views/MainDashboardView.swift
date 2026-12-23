@@ -112,7 +112,7 @@ struct MainDashboardView: View {
                         HStack(spacing: 3) {
                             Image(systemName: vm.macGuardianStatus.isInstalled ? "checkmark.shield.fill" : "arrow.down.circle.fill")
                                 .font(.system(size: 9.5, weight: .bold))
-                            Text(vm.macGuardianStatus.isInstalled ? "MacGuardian Co-Pilot ✓" : "MacGuardian fehlt")
+                            Text(L10n.tr(vm.macGuardianStatus.isInstalled ? "mg_connected" : "mg_missing", lang: vm.lang))
                                 .font(.system(size: 9, weight: .bold, design: .rounded))
                         }
                         .padding(.horizontal, 6.5)
@@ -133,7 +133,7 @@ struct MainDashboardView: View {
                         HStack(spacing: 3) {
                             Image(systemName: vm.hasFullDiskAccess ? "externaldrive.fill.badge.checkmark" : "lock.open.trianglebadge.exclamationmark")
                                 .font(.system(size: 9, weight: .bold))
-                            Text(vm.hasFullDiskAccess ? (vm.lang == .de ? "Vollzugriff ✓" : "Full Disk ✓") : (vm.lang == .de ? "Vollzugriff geben" : "Grant Access"))
+                            Text(L10n.tr(vm.hasFullDiskAccess ? "fda_active" : "fda_grant", lang: vm.lang))
                                 .font(.system(size: 9, weight: .bold, design: .rounded))
                         }
                         .padding(.horizontal, 6)
@@ -149,7 +149,7 @@ struct MainDashboardView: View {
                     )
                 }
 
-                Text("\(vm.volumeOverview.formattedAvailable) \(vm.lang == .de ? "frei auf" : "free on") \(vm.volumeOverview.volumeName)")
+                Text("\(vm.volumeOverview.formattedAvailable) \(L10n.tr("free_on", lang: vm.lang)) \(vm.volumeOverview.volumeName)")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
             }
@@ -283,23 +283,13 @@ struct MainDashboardView: View {
     }
 
     private func shortTabLabel(_ sec: SidebarSection) -> String {
-        if vm.lang == .de {
-            switch sec {
-            case .overview: return "Übersicht"
-            case .cleaner: return "Bereinigen"
-            case .smartSearch: return "Suche"
-            case .externalDrives: return "Externe"
-            case .recovery: return "Rettung+"
-            case .proLicense: return "Lizenz"
-            }
-        }
         switch sec {
-        case .overview: return "Overview"
-        case .cleaner: return "Cleaner"
-        case .smartSearch: return "Search"
-        case .externalDrives: return "Drives"
-        case .recovery: return "Recovery+"
-        case .proLicense: return "License"
+        case .overview: return L10n.tr("tab_overview", lang: vm.lang)
+        case .cleaner: return L10n.tr("tab_cleaner", lang: vm.lang)
+        case .smartSearch: return L10n.tr("tab_search", lang: vm.lang)
+        case .externalDrives: return L10n.tr("tab_external", lang: vm.lang)
+        case .recovery: return L10n.tr("tab_recovery", lang: vm.lang)
+        case .proLicense: return L10n.tr("tab_license", lang: vm.lang)
         }
     }
 
@@ -314,7 +304,7 @@ struct MainDashboardView: View {
                     metricHeroTile(
                         title: L10n.tr("reclaimable", lang: vm.lang),
                         value: vm.formattedBytes(vm.totalReclaimableBytes),
-                        sub: "\(vm.items.count) \(vm.lang == .de ? "Einträge gefunden" : "items detected")",
+                        sub: "\(vm.items.count) \(L10n.tr("items_detected", lang: vm.lang))",
                         tint: .teal
                     )
                     metricHeroTile(
@@ -377,36 +367,17 @@ struct MainDashboardView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if installed {
                     let ver = vm.macGuardianStatus.installedVersion.map { "v\($0)" } ?? "Live"
-                    let runTxt = vm.macGuardianStatus.isRunning
-                        ? (vm.lang == .de ? "Aktiv im RAM" : "Running live")
-                        : (vm.lang == .de ? "Installiert & gekoppelt" : "Installed & linked")
-                    Text(
-                        vm.lang == .de
-                            ? "MacGuardian AI Kooperation aktiv (\(ver) • \(runTxt))"
-                            : "MacGuardian AI Co-Pilot Connected (\(ver) • \(runTxt))"
-                    )
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    Text(
-                        vm.lang == .de
-                            ? "Externe Festplatten werden vor der Bereinigung automatisch mit MacGuardian auf Trojaner, ClickFix & KI-Angriffe geprüft."
-                            : "External drives are automatically pre-screened with MacGuardian AI for malware, ClickFix & prompt injections before cleanup."
-                    )
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+                    Text("\(L10n.tr("mg_banner_ok_title", lang: vm.lang)) (\(ver))")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                    Text(L10n.tr("mg_banner_ok_sub", lang: vm.lang))
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
                 } else {
-                    Text(
-                        vm.lang == .de
-                            ? "MacGuardian AI nicht auf diesem Mac gefunden — Download empfohlen"
-                            : "MacGuardian AI Not Installed — Recommended Security Co-Pilot"
-                    )
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    Text(
-                        vm.lang == .de
-                            ? "Lade MacGuardian AI herunter, damit beide Apps kooperieren und Gefahren auf externen Laufwerken vorab automatisch gebannt werden."
-                            : "Install MacGuardian AI so both apps cooperate to detect & quarantine threats on external drives before cleaning."
-                    )
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+                    Text(L10n.tr("mg_banner_miss_title", lang: vm.lang))
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                    Text(L10n.tr("mg_banner_miss_sub", lang: vm.lang))
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -465,7 +436,7 @@ struct MainDashboardView: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(vm.lang == .de ? "Gefundener Speicher-Ballast nach Bereich" : "Detected Reclaimable Space Breakdown")
+                Text(L10n.tr("breakdown_title", lang: vm.lang))
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                 Spacer()
                 Text("\(vm.volumeOverview.volumeName) • \(Int(vm.volumeOverview.usedFraction * 100))% \(vm.lang == .de ? "belegt" : "used")")
@@ -567,7 +538,7 @@ struct MainDashboardView: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
-                Text("\(catItems.count) \(vm.lang == .de ? "Elemente prüfen →" : "items to review →")")
+                Text("\(catItems.count) \(L10n.tr("items_review", lang: vm.lang))")
                     .font(.system(size: 10.2, weight: .semibold))
                     .foregroundStyle(tint)
             }
@@ -594,11 +565,11 @@ struct MainDashboardView: View {
                     Image(systemName: "lifepreserver.fill")
                         .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(.indigo)
-                    Text(vm.lang == .de ? "Daten-Rettung & Rekonstruktion" : "File Recovery & Reconstruction")
+                    Text(L10n.tr("recovery_card_title", lang: vm.lang))
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .lineLimit(1)
                     Spacer()
-                    Text(vm.licenseState.isRecoveryUnlocked ? "AKTIV ✓" : "+15 €")
+                    Text(vm.licenseState.isRecoveryUnlocked ? "✓" : "+15 €")
                         .font(.system(size: 10, weight: .heavy, design: .rounded))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1.5)
@@ -606,17 +577,13 @@ struct MainDashboardView: View {
                         .foregroundStyle(.indigo)
                 }
 
-                Text(
-                    vm.lang == .de
-                        ? "Gelöschte Dateien, AutoSaves & beschädigte JPEG/PNG/PDF per Magic-Bytes rekonstruieren (Vorschau gratis)"
-                        : "Rescue deleted files, AutoSaves & reconstruct JPEG/PNG/PDF via Magic-Bytes (free preview scan)"
-                )
+                Text(L10n.tr("recovery_card_sub", lang: vm.lang))
                 .font(.system(size: 10.4))
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
 
-                Text(vm.lang == .de ? "Kostenlosen Rettungs-Scan öffnen →" : "Open free recovery preview scan →")
+                Text(L10n.tr("recovery_card_cta", lang: vm.lang))
                     .font(.system(size: 10.2, weight: .semibold))
                     .foregroundStyle(.indigo)
             }
@@ -764,9 +731,9 @@ struct MainDashboardView: View {
     private func safetyPill(_ safety: SafetyConfidence) -> some View {
         let (label, col): (String, Color) = {
             switch safety {
-            case .safeCache: return (vm.lang == .de ? "Sicherer Cache" : "Safe Cache", .green)
-            case .reviewUnused: return (vm.lang == .de ? "Inaktiv" : "Unused", .blue)
-            case .manualOptIn: return (vm.lang == .de ? "Manuell prüfen" : "Manual Opt-In", .orange)
+            case .safeCache: return (L10n.tr("pill_safe", lang: vm.lang), .green)
+            case .reviewUnused: return (L10n.tr("pill_unused", lang: vm.lang), .blue)
+            case .manualOptIn: return (L10n.tr("pill_manual", lang: vm.lang), .orange)
             }
         }()
         return Text(label)
@@ -786,9 +753,7 @@ struct MainDashboardView: View {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.teal)
                     TextField(
-                        vm.lang == .de
-                            ? "Intelligente Suche: z. B. 'videos > 500mb', 'dmg älter als 30 tage', 'cookies', 'ollama'…"
-                            : "Intelligent Search: e.g. 'videos > 500mb', 'dmg older than 30 days', 'cookies', 'ollama'…",
+                        L10n.tr("search_placeholder", lang: vm.lang),
                         text: $vm.smartSearchQuery
                     )
                     .textFieldStyle(.roundedBorder)
@@ -797,7 +762,7 @@ struct MainDashboardView: View {
                         Task { await vm.performSmartSearch() }
                     }
 
-                    Button(vm.lang == .de ? "Suchen" : "Search") {
+                    Button(L10n.tr("search_btn", lang: vm.lang)) {
                         Task { await vm.performSmartSearch() }
                     }
                     .buttonStyle(.borderedProminent)
@@ -1411,11 +1376,7 @@ struct MainDashboardView: View {
     private var bottomActionFooter: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1.5) {
-                Text(
-                    vm.lang == .de
-                        ? "Ausgewählt: \(vm.formattedBytes(vm.selectedBytes)) (\(vm.selectedCount))"
-                        : "Selected: \(vm.formattedBytes(vm.selectedBytes)) (\(vm.selectedCount))"
-                )
+                Text("\(L10n.tr("selected_label", lang: vm.lang)): \(vm.formattedBytes(vm.selectedBytes)) (\(vm.selectedCount))")
                 .font(.system(size: 12, weight: .bold))
 
                 if !vm.licenseState.isPaidPro {

@@ -27,26 +27,11 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Codable, Sendable {
 
     func localizedSubtitle(lang: AppLanguage) -> String {
         switch self {
-        case .everydayMac:
-            return lang == .de
-                ? "App-Caches, alte .dmg/.pkg-Installer, Diagnose-Logs & App-Reste"
-                : "Safe app caches, old .dmg/.pkg installers, crash logs & app leftovers"
-        case .cookiesAndBrowser:
-            return lang == .de
-                ? "Browser- & ServiceWorker-Caches (sicher) + Cookie-Speicher (Logins geschützt)"
-                : "Browser & ServiceWorker caches (safe) + Cookie stores (logins protected by default)"
-        case .aiModels:
-            return lang == .de
-                ? "Ollama, HuggingFace, LM Studio, MLX & Whisper/PyTorch-Modelle"
-                : "Ollama blobs, HuggingFace Hub, LM Studio, MLX & Whisper/PyTorch caches"
-        case .devCaches:
-            return lang == .de
-                ? "Xcode DerivedData, alte node_modules, SwiftPM, Homebrew & pip/uv"
-                : "Xcode DerivedData, stale node_modules, SwiftPM, Homebrew & pip/uv caches"
-        case .duplicates:
-            return lang == .de
-                ? "Exakte SHA-256-Duplikate ≥ 15 MB (Original bleibt immer geschützt)"
-                : "Exact SHA-256 duplicate files ≥ 15 MB (original copy stays locked & safe)"
+        case .everydayMac: return L10n.tr("sub_everyday", lang: lang)
+        case .cookiesAndBrowser: return L10n.tr("sub_cookies", lang: lang)
+        case .aiModels: return L10n.tr("sub_ai", lang: lang)
+        case .devCaches: return L10n.tr("sub_dev", lang: lang)
+        case .duplicates: return L10n.tr("sub_dup", lang: lang)
         }
     }
 }

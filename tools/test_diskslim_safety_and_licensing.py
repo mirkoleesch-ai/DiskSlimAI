@@ -276,6 +276,22 @@ struct DiskSlimTestRunner {{
         check((try Data(contentsOf: URL(fileURLWithPath: recPDF))) == embeddedPDF, "Reconstructed PDF must match original embedded bytes 100%")
         check((try Data(contentsOf: URL(fileURLWithPath: recTXT))) == deletedDocPayload, "Rescued deleted Trash document must match original bytes 100%")
 
+        // 7. Complete 8-Language Localization Audit (EN, DE, JA, ES, FR, ZH-Hans, PT, KO)
+        check(AppLanguage.allCases.count == 8, "Must support all 8 consumer languages")
+        check(AppLanguage.detectFromSystem(preferredLanguages: ["de-DE"]) == .de, "German locale")
+        check(AppLanguage.detectFromSystem(preferredLanguages: ["ja-JP"]) == .ja, "Japanese locale")
+        check(AppLanguage.detectFromSystem(preferredLanguages: ["es-MX"]) == .es, "Spanish locale")
+        check(AppLanguage.detectFromSystem(preferredLanguages: ["fr-FR"]) == .fr, "French locale")
+        check(AppLanguage.detectFromSystem(preferredLanguages: ["zh-Hans-CN"]) == .zhHans, "Chinese locale")
+        check(AppLanguage.detectFromSystem(preferredLanguages: ["pt-BR"]) == .pt, "Portuguese locale")
+        check(AppLanguage.detectFromSystem(preferredLanguages: ["ko-KR"]) == .ko, "Korean locale")
+        for (key, row) in L10n.table {{
+            for lang in AppLanguage.allCases {{
+                let val = row[lang] ?? ""
+                check(!val.isEmpty, "Missing translation for key '\\(key)' in language '\\(lang.rawValue)'")
+            }}
+        }}
+
         print("ALL_DISKSLIM_V110_TESTS_PASSED")
     }}
 }}
@@ -309,18 +325,21 @@ struct DiskSlimTestRunner {{
 
     def test_packaged_app_bundle_and_codesign(self) -> None:
         app_dir = ROOT_DIR / "dist" / "DiskSlim AI.app"
-        zip_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.0-macOS-arm64.zip"
-        sha_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.0-macOS-arm64.zip.sha256"
+        zip_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.1-macOS-arm64.zip"
+        sha_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.1-macOS-arm64.zip.sha256"
         self.assertTrue(app_dir.is_dir(), "dist/DiskSlim AI.app missing")
         self.assertTrue(zip_path.is_file(), "Release ZIP missing")
         self.assertTrue(sha_path.is_file(), "SHA256 missing")
 
         actual_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-        self.assertEqual(sha_path.read_text(encoding="utf-8").strip(), f"{actual_sha}  DiskSlim-AI-1.2.0-macOS-arm64.zip")
+        self.assertEqual(sha_path.read_text(encoding="utf-8").strip(), f"{actual_sha}  DiskSlim-AI-1.2.1-macOS-arm64.zip")
 
         with (app_dir / "Contents" / "Info.plist").open("rb") as fp:
             pl = plistlib.load(fp)
-        self.assertEqual(pl.get("CFBundleShortVersionString"), "1.2.0")
+        self.assertEqual(pl.get("CFBundleShortVersionString"), "1.2.1")
+        self.assertEqual(len(pl.get("CFBundleLocalizations") or []), 8)
+        for loc in ("en", "de", "ja", "es", "fr", "zh-Hans", "pt", "ko"):
+            self.assertTrue((app_dir / "Contents" / "Resources" / f"{loc}.lproj" / "InfoPlist.strings").is_file())
         self.assertEqual(pl.get("CFBundleIdentifier"), "com.diskslim.ai")
 
         # Verify Mach-O binary contains ZERO plaintext public key hex!
