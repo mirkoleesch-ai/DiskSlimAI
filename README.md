@@ -1,9 +1,10 @@
-# DiskSlim AI v1.2.0 — Apple Silicon Storage Cleaner, AI Model Diet & File Recovery
+# DiskSlim AI v1.2.1 — Apple Silicon Storage Cleaner, AI Model Diet & File Recovery
 
-Native 1.1 MB Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Sequoia), built to pair seamlessly with **[MacGuardian AI](https://macguardian.baseguard402.xyz)**.
+Native 1.1 MB Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Sequoia, 8 native languages: `EN, DE, JA, ES, FR, 简体中文, PT, 한국어`), built to pair seamlessly with **[MacGuardian AI](https://macguardian.baseguard402.xyz)**.
 
-- **Official Website & Free 5-Day Trial:** https://macguardian.baseguard402.xyz/diskslim
-- **Install via Homebrew:**
+- **🌐 Official Website, 5-Day Free Trial & Lifetime Pro Checkout (`19 €` / `34 €` Pro+ Recovery):** [https://macguardian.baseguard402.xyz/diskslim](https://macguardian.baseguard402.xyz/diskslim)
+- **⬇ Direct Signed macOS 14+ Download (`v1.2.1`, `.zip`):** [`DiskSlim-AI-1.2.1-macOS-arm64.zip`](https://github.com/mirkoleesch-ai/DiskSlimAI/releases/download/v1.2.1/DiskSlim-AI-1.2.1-macOS-arm64.zip) ([SHA-256](https://github.com/mirkoleesch-ai/DiskSlimAI/releases/download/v1.2.1/DiskSlim-AI-1.2.1-macOS-arm64.zip.sha256))
+- **🍺 Install in 1 Line via Homebrew:**
   ```bash
   brew install --cask mirkoleesch-ai/macguardian/diskslim-ai
   ```

@@ -374,13 +374,13 @@
     </label>
 
     <div class="tabs">
-      <button class="tab-btn active" id="tabFiatBtn" onclick="switchPayTab('fiat')">💶 EUR (Card / SEPA)</button>
+      <button class="tab-btn active" id="tabFiatBtn" onclick="switchPayTab('fiat')"> Apple Pay • Card • EUR</button>
       <button class="tab-btn" id="tabUsdcBtn" onclick="switchPayTab('usdc')">⚡ Instant Base USDC</button>
     </div>
 
     <div id="paneFiat">
-      <p style="font-size:0.84rem;color:var(--muted);margin-top:0;" data-i18n="chk_fiat_note">Pay in EUR via Card / Apple Pay or generate an instant numbered SEPA bank-transfer invoice (§ 19 UStG invoice included).</p>
-      <button class="btn btn-primary" style="width:100%;" onclick="startFiatCheckout()" data-i18n="chk_fiat_btn">Continue to EUR Checkout / SEPA Invoice</button>
+      <p style="font-size:0.84rem;color:var(--muted);margin-top:0;" data-i18n="chk_fiat_note">Encrypted EUR checkout via Polar.sh ( Apple Pay &amp; Credit/Debit Card) with instant offline Ed25519 license key delivery.</p>
+      <button class="btn btn-primary" style="width:100%;" id="btnStartFiat" onclick="startFiatCheckout()" data-i18n="chk_fiat_btn">Pay with  Apple Pay / Card (EUR)</button>
     </div>
 
     <div id="paneUsdc" style="display:none;">
@@ -432,8 +432,8 @@
       founder_t: "Built independently by Mirko Leesch 🇩🇪", founder_d: "Native Swift & Apple Silicon software crafted in Barth, Germany — zero VC telemetry, zero cloud lock-in, and no dark-pattern subscriptions. Every cleanup moves strictly to macOS Trash.",
       chk_title: "Unlock DiskSlim AI", chk_plan: "Select Plan:", chk_email: "Your Email (for License Key & Tax Invoice):",
       chk_waiver: "I expressly agree that delivery of the digital license key begins immediately before the 14-day EU withdrawal period expires, and I acknowledge that my right of withdrawal thereby expires (§ 356 Abs. 5 BGB).",
-      chk_fiat_note: "Pay in EUR via Card / Apple Pay or generate an instant numbered SEPA bank-transfer invoice (§ 19 UStG invoice included).",
-      chk_fiat_btn: "Continue to EUR Checkout / SEPA Invoice",
+      chk_fiat_note: "Encrypted EUR checkout via Polar.sh ( Apple Pay & Credit/Debit Card) with instant offline Ed25519 license key delivery.",
+      chk_fiat_btn: "Pay with  Apple Pay / Card (EUR)",
       chk_usdc_step1: "1. Send exact USDC on Base Mainnet (Chain 8453) to:", chk_usdc_step2: "2. Paste Base Transaction Hash (0x…):", chk_usdc_btn: "Verify On-Chain & Reveal License Key Now",
       chk_rec_sum: "Already paid? Recover your license key by Order-ID"
     },
@@ -459,8 +459,8 @@
       founder_t: "Unabhängig entwickelt von Mirko Leesch 🇩🇪", founder_d: "Native Swift- & Apple-Silicon-Software aus Barth (Mecklenburg-Vorpommern) – ohne Cloud-Zwang, ohne Telemetrie und ohne Abo-Fallen. Jede Bereinigung verschiebt ausschließlich sicher in den macOS-Papierkorb.",
       chk_title: "DiskSlim AI freischalten", chk_plan: "Tarif wählen:", chk_email: "Deine E-Mail (für Lizenzschlüssel & Rechnung):",
       chk_waiver: "Ich stimme ausdrücklich zu, dass mit der Bereitstellung des digitalen Lizenzschlüssels vor Ablauf der Widerrufsfrist sofort begonnen wird, und mir ist bekannt, dass mein Widerrufsrecht dadurch erlischt (§ 356 Abs. 5 BGB).",
-      chk_fiat_note: "Zahle in EUR per Karte / Apple Pay oder erzeuge mit 1 Klick eine offizielle SEPA-Überweisungs-Rechnung (§ 19 UStG).",
-      chk_fiat_btn: "Weiter zum EUR-Checkout / SEPA-Sofortrechnung",
+      chk_fiat_note: "Verschlüsselter EUR-Sofortkauf via Polar.sh ( Apple Pay & Kredit-/Debitkarte) mit sofortiger Offline-Ed25519-Lizenzausgabe im Browser.",
+      chk_fiat_btn: "Jetzt mit  Apple Pay / Karte kaufen (EUR)",
       chk_usdc_step1: "1. Sende den exakten USDC-Betrag auf Base Mainnet (Chain 8453) an:", chk_usdc_step2: "2. Base-Transaktions-Hash (0x…) einfügen:", chk_usdc_btn: "On-Chain prüfen & Lizenzschlüssel sofort anzeigen",
       chk_rec_sum: "Bereits bezahlt? Lizenzschlüssel per Bestellnummer abrufen"
     },
@@ -643,6 +643,7 @@
       });
       const d = await r.json();
       if (r.ok && d.checkout_url) {
+        try { localStorage.setItem('ds_fiat_email', email); } catch (_) {}
         window.location.href = d.checkout_url;
       } else if (r.ok && d.provider === 'sepa_invoice') {
         showStatus(
@@ -664,32 +665,91 @@
     }
   }
 
-  async function recoverFiatOrderKey(autoSessionId) {
-    const email = document.getElementById('buyerEmail').value.trim();
-    const orderId = autoSessionId ? '' : document.getElementById('recoverOrderInput').value.trim();
+  async function recoverFiatOrderKey(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : { sessionId: typeof opts === 'string' ? opts : '' };
+    const sessionId = (o.sessionId || '').trim();
+    const polarCheckoutId = (o.polarCheckoutId || '').trim();
+    const manualInput = (!sessionId && !polarCheckoutId && o.orderId === undefined)
+      ? document.getElementById('recoverOrderInput').value.trim()
+      : (o.orderId || '').trim();
+    const retries = Number(o.retries || 0);
+    let email = document.getElementById('buyerEmail').value.trim();
+    if (!email) {
+      try { email = (localStorage.getItem('ds_fiat_email') || '').trim(); } catch (_) {}
+      if (email) document.getElementById('buyerEmail').value = email;
+    }
+    const isAuto = Boolean(sessionId || polarCheckoutId || o.orderId);
+    if (isAuto) {
+      document.getElementById('checkoutModal').classList.add('open');
+      showStatus(currentLang === 'de' ? '⏳ Zahlung wird bestätigt & Ed25519-Lizenzschlüssel ausgestellt…' : '⏳ Verifying payment & issuing your offline Ed25519 license key…', true);
+    }
     try {
-      const r = await fetch('/api/v1/diskslim/claim-fiat-license', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ session_id: autoSessionId || '', order_id: orderId, email })
-      });
-      const d = await r.json();
-      if (r.ok && d.license_key) {
-        document.getElementById('checkoutModal').classList.add('open');
-        showStatus(`<strong>✓ License Key (${d.plan_label}):</strong><br/><code style="display:block;margin-top:6px;padding:8px;background:#040a10;border-radius:6px;color:#5eead4;">${d.license_key}</code>`, true);
-      } else if (!autoSessionId) {
-        showStatus(d.message || d.error || 'Order not found yet.', false);
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        const r = await fetch('/api/v1/diskslim/claim-fiat-license', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            session_id: sessionId,
+            polar_checkout_id: polarCheckoutId,
+            order_id: manualInput,
+            email
+          })
+        });
+        const d = await r.json();
+        if (r.ok && d.license_key) {
+          document.getElementById('checkoutModal').classList.add('open');
+          showStatus(
+            `<strong>✓ License Key Issued (${d.plan_label}):</strong>` +
+            `<code style="display:block;margin-top:6px;padding:9px;background:#040a10;border-radius:6px;color:#5eead4;user-select:all;">${d.license_key}</code>` +
+            `<button class="btn" style="margin-top:8px;padding:5px 11px;font-size:0.78rem;" onclick="navigator.clipboard.writeText('${d.license_key}');this.textContent='✓ Copied'">Copy License Key</button>`,
+            true
+          );
+          return;
+        }
+        if (r.status === 404 && attempt < retries) {
+          showStatus(currentLang === 'de' ? '⏳ Zahlung erfasst – warte kurz auf Polar-Webhook (~2 Sek.)…' : '⏳ Payment received — waiting for Polar webhook confirmation (~2s)…', true);
+          await new Promise(res => setTimeout(res, 2000));
+          continue;
+        }
+        showStatus(d.message || d.error || 'Order not confirmed yet — paste your POLAR-... Order ID below in a few seconds.', false);
+        return;
       }
     } catch (e) {
-      if (!autoSessionId) showStatus('Error: ' + e.message, false);
+      showStatus('Error: ' + e.message, false);
     }
   }
 
-  // Auto-claim key if redirected back from Stripe / Polar (`?fiat_session_id=cs_...` or `?polar_checkout_id=...`)
+  // Auto-adapt EUR button label to live gateway state (`polar` vs `sepa_invoice` fallback)
+  (async function syncLiveFiatGatewayBadge() {
+    try {
+      const r = await fetch('/api/v1/diskslim/payment-info');
+      if (!r.ok) return;
+      const info = await r.json();
+      if (!info.fiat_enabled) {
+        const btn = document.getElementById('btnStartFiat');
+        const tab = document.getElementById('tabFiatBtn');
+        if (tab) tab.textContent = currentLang === 'de' ? '💶 EUR (SEPA-Rechnung)' : '💶 EUR (SEPA Invoice)';
+        if (btn) btn.textContent = currentLang === 'de' ? 'Offizielle EUR SEPA-Sofortrechnung erzeugen' : 'Generate Instant EUR SEPA Invoice';
+      }
+    } catch (_) {}
+  })();
+
+  // Auto-claim key if redirected back from Polar.sh / Stripe (`?polar_checkout_id=...` or `?fiat_session_id=cs_...`)
   (function checkPostPaymentReturn() {
     const params = new URLSearchParams(window.location.search);
-    const sid = params.get('fiat_session_id') || params.get('session_id');
-    if (sid) recoverFiatOrderKey(sid);
+    const sid = (params.get('fiat_session_id') || params.get('session_id') || '').trim();
+    const polarChk = (params.get('polar_checkout_id') || params.get('checkout_id') || '').trim();
+    const ordId = (params.get('ls_order_id') || params.get('order_id') || '').trim();
+    const urlEmail = (params.get('email') || '').trim();
+    if (urlEmail && !document.getElementById('buyerEmail').value) {
+      document.getElementById('buyerEmail').value = urlEmail;
+    }
+    if (sid || polarChk || ordId) {
+      document.getElementById('recoverOrderInput').value = polarChk || sid || ordId;
+      recoverFiatOrderKey({ sessionId: sid, polarCheckoutId: polarChk, orderId: ordId, retries: 5 });
+      const cleanUrl = window.location.pathname + window.location.hash;
+      window.history.replaceState({}, '', cleanUrl);
+    }
   })();
 </script>
 </body>
