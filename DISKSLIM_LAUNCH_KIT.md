@@ -75,7 +75,7 @@ brew install --cask mirkoleesch-ai/macguardian/diskslim-ai
 
 🔗 **Download & Details:** [https://macguardian.baseguard402.xyz/diskslim](https://macguardian.baseguard402.xyz/diskslim) *(Tip: To avoid Reddit's automatic `.xyz` domain filter, you can swap this URL for `https://github.com/mirkoleesch-ai/DiskSlimAI` — the direct `.zip`, Homebrew Cask & €19 checkout link are right at the top!)*
 
-🎁 **r/macapps Launch Giveaway:** Comment below how much space Ollama / Xcode / browser caches are eating on your Mac right now — I'll DM **10 free Lifetime `DSPRO-…` keys** to commenters today!
+🎁 **r/macapps Launch Deal (`LAUNCH20`):** Use code **`LAUNCH20`** at checkout for **20% off** any lifetime tier (**€15.20** Pro Cleaner / **€27.20** Pro+ Data Recovery / **€39.20** 2-App Mac Power-Suite for 3 Macs via  Apple Pay or Card) — plus comment below how much space Ollama / Xcode / browser caches are eating on your Mac and I'll pick **2 early commenters** for a free `DSPRO-…` key!
 ```
 
 ---
@@ -125,8 +125,8 @@ Manually deleting files in `~/.ollama/models/blobs` is risky because layers are 
 * Parses `~/.ollama/models/manifests/**` first and marks every active layer & config digest as **protected**
 * Flags only dead orphaned Ollama blobs + stale HuggingFace/LM Studio/MLX caches, Xcode `DerivedData`, and browser ServiceWorker bloat (without touching login cookies)
 * **100% Trash-safe** (never `rm -rf` — everything moves to macOS Trash)
-* Free 5-day scan/preview (`brew install --cask mirkoleesch-ai/macguardian/diskslim-ai`), €19 one-time lifetime unlock (no subscription, 0% telemetry):
-  https://macguardian.baseguard402.xyz/diskslim
+* Free 5-day scan/preview (`brew install --cask mirkoleesch-ai/macguardian/diskslim-ai`), €19 one-time lifetime unlock (code **`LAUNCH20`** takes **20% off → €15.20** via  Apple Pay / Card, zero subscription, 0% telemetry):
+  https://github.com/mirkoleesch-ai/DiskSlimAI
 ```
 
 ---
