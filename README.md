@@ -9,6 +9,10 @@ Native 1.1 MB Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Seq
   brew install --cask mirkoleesch-ai/macguardian/diskslim-ai
   ```
 
+| Local AI Manifest Diet, Xcode & Safe Browser Cleaner | Magic-Byte File Recovery & MacGuardian USB Co-Pilot |
+| :---: | :---: |
+| ![DiskSlim AI — 46.8 GB Reclaimable Space](landing/diskslim-ph-slide1-ai-cleaner.png) | ![DiskSlim AI — File Recovery & USB Shield](landing/diskslim-ph-slide2-recovery-coop.png) |
+
 ## Highlights
 - **Local AI & Developer Bloat Diet:** Safely parses `~/.ollama/models/manifests` so active model weights remain untouched while dead multi-GB blobs, old HuggingFace/MLX caches, Xcode `DerivedData`, and inactive `node_modules` move cleanly to macOS Trash.
 - **Safe Browser & Cookie Control:** Clears gigabytes of Chrome, Safari/WebKit, Brave, Arc, Edge & Firefox ServiceWorker/HTTP caches while keeping active login cookie stores unselected by default (`Manual Opt-In`).
