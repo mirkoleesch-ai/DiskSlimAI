@@ -89,6 +89,24 @@
       border-radius: 999px; background: rgba(20, 184, 166, 0.16); color: #5eead4;
       border: 1px solid rgba(20, 184, 166, 0.35);
     }
+    .ph-badge {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 5px 14px 5px 7px; border-radius: 999px;
+      text-decoration: none !important; font-size: 0.8rem; font-weight: 700;
+      background: linear-gradient(135deg, rgba(255, 97, 84, 0.2), rgba(255, 145, 90, 0.12));
+      border: 1px solid rgba(255, 97, 84, 0.55); color: #ffd7d2;
+      box-shadow: 0 8px 24px rgba(255, 97, 84, 0.18);
+      transition: transform .14s ease, border-color .14s ease, box-shadow .14s ease;
+    }
+    .ph-badge:hover, .ph-badge:focus-visible {
+      transform: translateY(-1px); border-color: #ff6154;
+      box-shadow: 0 10px 28px rgba(255, 97, 84, 0.32);
+    }
+    .ph-cat {
+      width: 23px; height: 23px; border-radius: 50%;
+      background: #ff6154; color: #fff; display: inline-grid; place-items: center;
+      font-weight: 900; font-size: 0.84rem; flex-shrink: 0;
+    }
     .nav-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
     .lang-select {
       background: var(--card-hi); color: var(--text); border: 1px solid var(--border);
@@ -209,6 +227,12 @@
 
 <main class="wrap">
   <section class="hero">
+    <div style="margin-bottom:10px;">
+      <a href="https://www.producthunt.com/products/diskslim-ai?launch=diskslim-ai&amp;utm_source=diskslim-site&amp;utm_medium=hero-badge" target="_blank" rel="noopener" class="ph-badge">
+        <span class="ph-cat" aria-hidden="true">P</span>
+        <span data-i18n="ph_badge_cta">Featured on Product Hunt — 20% Launch Deal (Code: LAUNCH20) ↗</span>
+      </a>
+    </div>
     <span class="pill" data-i18n="hero_pill">100% Trash-Safe (Never rm -rf) • Hardware Copy-Protected Ed25519 • Zero Subscription</span>
     <h1 data-i18n="hero_h1">Free 15–80 GB of Hidden AI, Xcode &amp; Browser Bloat — Plus Rescue Deleted Files.</h1>
     <p class="lead" data-i18n="hero_lead">Native 1.1 MB Swift/SwiftUI top-bar utility for macOS 14+ in 8 languages. Detects orphaned Ollama &amp; HuggingFace weights, clears safe browser caches without logging you out, pre-screens USB drives with MacGuardian AI, and reconstructs deleted JPEG/PNG/PDF files via Magic-Bytes.</p>
@@ -339,6 +363,7 @@
       USt-IdNr.: DE455215799 • Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).
     </div>
     <div>
+      <a href="https://www.producthunt.com/products/diskslim-ai?launch=diskslim-ai" target="_blank" rel="noopener">🚀 Product Hunt</a> •
       <a href="https://macguardian.baseguard402.xyz">🛡️ MacGuardian AI</a> •
       <a href="https://github.com/mirkoleesch-ai/homebrew-macguardian">Homebrew Tap</a> •
       <span>© 2026 Mirko Leesch</span>
@@ -412,6 +437,7 @@
   const I18N = {
     en: {
       nav_buy: "Buy Lifetime (€19)",
+      ph_badge_cta: "Featured on Product Hunt — 20% Launch Deal (Code: LAUNCH20) ↗",
       hero_pill: "100% Trash-Safe (Never rm -rf) • Hardware Copy-Protected Ed25519 • Zero Subscription",
       hero_h1: "Free 15–80 GB of Hidden AI, Xcode & Browser Bloat — Plus Rescue Deleted Files.",
       hero_lead: "Native 1.1 MB Swift/SwiftUI top-bar utility for macOS 14+ in 8 languages. Detects orphaned Ollama & HuggingFace weights, clears safe browser caches without logging you out, pre-screens USB drives with MacGuardian AI, and reconstructs deleted JPEG/PNG/PDF files via Magic-Bytes.",
@@ -439,6 +465,7 @@
     },
     de: {
       nav_buy: "Lifetime kaufen (19 €)",
+      ph_badge_cta: "Featured auf Product Hunt — 20 % Launch-Rabatt (Code: LAUNCH20) ↗",
       hero_pill: "100 % Papierkorb-Sicher (Niemals rm -rf) • Hardware-Kopierschutz Ed25519 • Kein Abo",
       hero_h1: "15–80 GB versteckten KI-, Xcode- & Browser-Ballast befreien – plus gelöschte Dateien retten.",
       hero_lead: "Natives 1,1-MB-Swift/SwiftUI-Menüleisten-Werkzeug für macOS 14+ in 8 Sprachen. Findet verwaiste Ollama- & HuggingFace-Blobs, leert Browser-Caches ohne Login-Verlust, prüft USB-Drives vorab mit MacGuardian AI auf Trojaner und rekonstruiert gelöschte Dateien per Magic-Bytes.",
@@ -466,6 +493,7 @@
     },
     ja: {
       nav_buy: "買い切り版を購入 (€19)",
+      ph_badge_cta: "Product Hunt 掲載中 — 20% OFF ローンチ特典 (コード: LAUNCH20) ↗",
       hero_pill: "100% ゴミ箱移動で安全（rm -rf 不使用）• Ed25519 オフライン認証 • サブスクなし",
       hero_h1: "隠れたAI・Xcode・ブラウザの肥大化を15〜80GB解放し、削除ファイルも復元。",
       hero_lead: "Apple Silicon (macOS 14+) 向けの軽量 1.1MB ネイティブ Swift メニューバーツール。未参照の Ollama/HuggingFace モデル削除、ログインを維持したブラウザキャッシュ整理、MacGuardian AI 連携USBウイルス検査、Magic-Byte ファイル復元を搭載。",
@@ -480,6 +508,7 @@
     },
     es: {
       nav_buy: "Comprar Lifetime (19 €)",
+      ph_badge_cta: "Destacado en Product Hunt — 20 % DTO con código LAUNCH20 ↗",
       hero_pill: "100 % Seguro en Papelera (Nunca rm -rf) • Licencia Offline Ed25519 • Sin Suscripción",
       hero_h1: "Libera 15–80 GB de basura oculta de IA, Xcode y navegadores — y rescata archivos borrados.",
       hero_lead: "Utilidad nativa Swift/SwiftUI de 1,1 MB para macOS 14+. Limpia capas huérfanas de Ollama/HuggingFace, cachés web sin cerrar tus sesiones, analiza USBs con MacGuardian AI y reconstruye archivos JPEG/PNG/PDF mediante Magic-Bytes.",
@@ -492,6 +521,7 @@
     },
     fr: {
       nav_buy: "Acheter à vie (19 €)",
+      ph_badge_cta: "Présenté sur Product Hunt — -20 % avec le code LAUNCH20 ↗",
       hero_pill: "100 % Sûr via Corbeille macOS • Licence Offline Ed25519 • Zéro Abonnement",
       hero_h1: "Libérez 15 à 80 Go de caches IA, Xcode & navigateurs — et récupérez vos fichiers supprimés.",
       hero_lead: "Utilitaire natif Swift/SwiftUI de 1,1 Mo pour macOS 14+. Nettoie les blobs Ollama/HuggingFace orphelins, vide les caches navigateur sans déconnecter vos comptes, sécurise vos clés USB avec MacGuardian AI et reconstruit JPEG/PNG/PDF.",
@@ -504,6 +534,7 @@
     },
     zh: {
       nav_buy: "购买终身版 (19 €)",
+      ph_badge_cta: "Product Hunt 精选推荐 — 首发 8 折优惠码 LAUNCH20 ↗",
       hero_pill: "100% 安全移入废纸篓（绝不 rm -rf）• Ed25519 硬件绑定离线授权 • 零订阅费",
       hero_h1: "一键释放 15–80 GB 本地 AI、Xcode 与浏览器隐藏缓存，并支持已删文件恢复。",
       hero_lead: "专为 Apple Silicon (macOS 14+) 打造的 1.1 MB 原生 Swift 菜单栏工具。智能清理孤立 Ollama/HuggingFace 权重、保留登录状态清理浏览器缓存、联动 MacGuardian AI 查杀外置盘木马，并通过 Magic-Bytes 重建损坏/已删的 JPEG/PNG/PDF。",
@@ -516,6 +547,7 @@
     },
     pt: {
       nav_buy: "Comprar Vitalício (19 €)",
+      ph_badge_cta: "Destaque no Product Hunt — 20% OFF com código LAUNCH20 ↗",
       hero_pill: "100% Seguro no Lixo do macOS • Licença Offline Ed25519 • Sem Assinatura",
       hero_h1: "Libere 15–80 GB de lixo oculto de IA, Xcode e navegadores — e resgate arquivos apagados.",
       hero_lead: "Utilitário nativo Swift/SwiftUI de 1,1 MB para macOS 14+. Remove camadas órfãs do Ollama/HuggingFace, limpa caches web mantendo seus logins ativos, verifica drives USB com o MacGuardian AI e reconstrói JPEG/PNG/PDF.",
@@ -528,6 +560,7 @@
     },
     ko: {
       nav_buy: "평생 라이선스 구매 (19 €)",
+      ph_badge_cta: "Product Hunt 피처드 — 출시 기념 20% 할인 (코드: LAUNCH20) ↗",
       hero_pill: "100% 휴지통 안전 이동 (rm -rf 미사용) • Ed25519 하드웨어 보호 • 구독 없음",
       hero_h1: "숨겨진 AI·Xcode·브라우저 용량 15~80GB 확보 및 삭제된 파일 복구.",
       hero_lead: "Apple Silicon (macOS 14+) 전용 1.1MB 네이티브 Swift 메뉴바 유틸리티. 고아 Ollama/HuggingFace 모델 정리, 로그인 유지 브라우저 캐시 삭제, MacGuardian AI 연동 외장 USB 악성코드 사전 격리 및 Magic-Byte 파일 복구를 지원합니다.",
