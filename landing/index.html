@@ -282,6 +282,16 @@
     <h2 style="text-align:center;font-size:1.9rem;margin-bottom:6px;" data-i18n="price_h2">Fair One-Time Lifetime Licensing — Zero Subscriptions</h2>
     <p style="text-align:center;color:var(--muted);margin-top:0;" data-i18n="price_sub">Instant cryptographic Ed25519 license key after checkout • Works 100% offline • Zero telemetry</p>
 
+    <div style="max-width:760px;margin:14px auto 8px;padding:11px 16px;border-radius:12px;background:linear-gradient(135deg,rgba(20,184,166,0.16),rgba(245,158,11,0.14));border:1px solid rgba(20,184,166,0.45);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div style="font-size:0.88rem;">
+        🎁 <strong style="color:#5eead4;" data-i18n="promo_banner_lead">20% Launch Deal active:</strong>
+        <span data-i18n="promo_banner_text">Enter code</span>
+        <code style="background:#071019;padding:3px 8px;border-radius:6px;color:#fde68a;font-weight:800;border:1px solid rgba(245,158,11,0.4);">LAUNCH20</code>
+        <span data-i18n="promo_banner_tail">at  Apple Pay / Card checkout (auto-copied when you click Buy!).</span>
+      </div>
+      <button type="button" class="btn" style="padding:6px 12px;font-size:0.78rem;border-color:#f59e0b;color:#fde68a;" onclick="navigator.clipboard.writeText('LAUNCH20');this.textContent='✓ LAUNCH20 Copied!'">📋 Copy LAUNCH20</button>
+    </div>
+
     <div class="pricing-grid">
       <div class="price-card">
         <strong data-i18n="p0_name">5-Day Free Trial (Limited)</strong>
@@ -298,38 +308,41 @@
       </div>
 
       <div class="price-card featured">
-        <span class="ribbon">-45%</span>
+        <span class="ribbon">LAUNCH20 • -20%</span>
         <strong>DiskSlim AI Pro Cleaner</strong>
-        <div class="price-tag"><span class="strike">35 €</span>19 €</div>
+        <div class="price-tag"><span class="strike">19 €</span>15,20 €</div>
+        <div style="font-size:0.78rem;color:#5eead4;font-weight:700;margin-bottom:2px;" data-i18n="p1_promo_hint">with code LAUNCH20 (regular 19 € • no sub)</div>
         <div style="font-size:0.8rem;color:var(--muted);" data-i18n="p1_sub">One-time payment • 1 Mac • Lifetime</div>
         <ul class="feat-list">
           <li data-i18n="p1_1">✓ Unlimited GB cleanup (no 2 GB cap, never expires)</li>
           <li data-i18n="p1_2">✓ Ollama, HuggingFace, LM Studio &amp; MLX Model Diet</li>
           <li data-i18n="p1_3">✓ Xcode DerivedData, node_modules &amp; SHA-256 Duplicates</li>
           <li data-i18n="p1_4">✓ Smart Search &amp; Guarded External USB/SSD Cleanup</li>
-          <li style="color:var(--muted);" data-i18n="p1_5">• Data Recovery optional (+€15 in Pro+ tier)</li>
+          <li style="color:var(--muted);" data-i18n="p1_5">• Data Recovery optional (+12 € with LAUNCH20)</li>
         </ul>
-        <button class="btn btn-primary" onclick="openCheckout('pro_lifetime')" data-i18n="p1_btn">Buy Pro Cleaner — 19 €</button>
+        <button class="btn btn-primary" onclick="openCheckout('pro_lifetime')" data-i18n="p1_btn"> Buy Pro Cleaner — 15,20 € (LAUNCH20)</button>
       </div>
 
       <div class="price-card recovery">
-        <span class="ribbon indigo">+RECOVERY</span>
+        <span class="ribbon indigo">+RECOVERY • -20%</span>
         <strong>Pro+ Data Recovery</strong>
-        <div class="price-tag"><span class="strike">59 €</span>34 €</div>
-        <div style="font-size:0.8rem;color:var(--muted);" data-i18n="p2_sub">Cleaner (19 €) + Recovery (+15 €) • 1 Mac</div>
+        <div class="price-tag"><span class="strike">34 €</span>27,20 €</div>
+        <div style="font-size:0.78rem;color:#a5b4fc;font-weight:700;margin-bottom:2px;" data-i18n="p2_promo_hint">with code LAUNCH20 (regular 34 € • 1 Mac)</div>
+        <div style="font-size:0.8rem;color:var(--muted);" data-i18n="p2_sub">Cleaner + Magic-Byte File Recovery • Lifetime</div>
         <ul class="feat-list">
           <li data-i18n="p2_1">✓ Everything in DiskSlim AI Pro Cleaner included</li>
           <li data-i18n="p2_2">✓ Deleted File Rescue (Trash, USB .Trashes &amp; AutoSave)</li>
           <li data-i18n="p2_3">✓ Binary Magic-Byte Reconstruction (JPEG, PNG, PDF)</li>
           <li data-i18n="p2_4">✓ Instant DSREC-… Offline Ed25519 Key</li>
         </ul>
-        <button class="btn btn-indigo" onclick="openCheckout('pro_recovery')" data-i18n="p2_btn">Buy Pro+ Recovery — 34 €</button>
+        <button class="btn btn-indigo" onclick="openCheckout('pro_recovery')" data-i18n="p2_btn"> Buy Pro+ Recovery — 27,20 € (LAUNCH20)</button>
       </div>
 
       <div class="price-card">
         <span class="ribbon" style="background:#f59e0b;">2 APPS • 3 MACS</span>
         <strong>Mac Power-Suite Bundle</strong>
-        <div class="price-tag"><span class="strike">88 €</span>49 €</div>
+        <div class="price-tag"><span class="strike">49 €</span>39,20 €</div>
+        <div style="font-size:0.78rem;color:#fde68a;font-weight:700;margin-bottom:2px;" data-i18n="p3_promo_hint">with code LAUNCH20 (regular 49 € • 3 Macs)</div>
         <div style="font-size:0.8rem;color:var(--muted);" data-i18n="p3_sub">MacGuardian Pro + DiskSlim Pro+ Recovery (3 Macs)</div>
         <ul class="feat-list">
           <li data-i18n="p3_1">✓ Unlocks DiskSlim AI Pro + Data Recovery (3 Macs)</li>
@@ -337,7 +350,7 @@
           <li data-i18n="p3_3">✓ Full 2-App Ecosystem Co-Pilot Protection</li>
           <li data-i18n="p3_4">✓ One Master MSBUN-… Key for up to 3 Macs</li>
         </ul>
-        <button class="btn" style="border-color:#f59e0b;color:#fde68a;" onclick="openCheckout('suite_bundle')" data-i18n="p3_btn">Buy 2-App Suite — 49 €</button>
+        <button class="btn" style="border-color:#f59e0b;color:#fde68a;" onclick="openCheckout('suite_bundle')" data-i18n="p3_btn"> Buy 2-App Suite — 39,20 € (LAUNCH20)</button>
       </div>
     </div>
   </section>
@@ -436,8 +449,8 @@
 <script>
   const I18N = {
     en: {
-      nav_buy: "Buy Lifetime (€19)",
-      ph_badge_cta: "Featured on Product Hunt — 20% Launch Deal (Code: LAUNCH20) ↗",
+      nav_buy: "Buy Lifetime (€15.20)",
+      ph_badge_cta: "LIVE on Product Hunt Today — 20% Off (Code: LAUNCH20 → €15.20) ↗",
       hero_pill: "100% Trash-Safe (Never rm -rf) • Hardware Copy-Protected Ed25519 • Zero Subscription",
       hero_h1: "Free 15–80 GB of Hidden AI, Xcode & Browser Bloat — Plus Rescue Deleted Files.",
       hero_lead: "Native 1.1 MB Swift/SwiftUI top-bar utility for macOS 14+ in 8 languages. Detects orphaned Ollama & HuggingFace weights, clears safe browser caches without logging you out, pre-screens USB drives with MacGuardian AI, and reconstructs deleted JPEG/PNG/PDF files via Magic-Bytes.",
@@ -452,9 +465,9 @@
       f6_t: "🛟 Data Rescue & Magic-Byte Reconstruction (+€15)", f6_d: "Free preview scan shows recoverable deleted files, external .Trashes & AutoSave buffers with integrity %. Unlock Pro+ Recovery to rescue deleted files and carve intact JPEG, PNG & PDF streams out of corrupted files.",
       price_h2: "Fair One-Time Lifetime Licensing — Zero Subscriptions", price_sub: "Instant cryptographic Ed25519 license key after checkout • Works 100% offline • Zero telemetry",
       p0_name: "5-Day Free Trial (Limited)", p0_btn: "Download Free Trial",
-      p1_sub: "One-time payment • 1 Mac • Lifetime", p1_btn: "Buy Pro Cleaner — 19 €",
-      p2_sub: "Cleaner (19 €) + Recovery (+15 €) • 1 Mac", p2_btn: "Buy Pro+ Recovery — 34 €",
-      p3_sub: "MacGuardian Pro + DiskSlim Pro+ Recovery (3 Macs)", p3_btn: "Buy 2-App Suite — 49 €",
+      p1_sub: "One-time payment • 1 Mac • Lifetime", p1_btn: " Buy Pro Cleaner — 15,20 € (LAUNCH20)",
+      p2_sub: "Cleaner + Magic-Byte File Recovery • 1 Mac", p2_btn: " Buy Pro+ Recovery — 27,20 € (LAUNCH20)",
+      p3_sub: "MacGuardian Pro + DiskSlim Pro+ Recovery (3 Macs)", p3_btn: " Buy 2-App Suite — 39,20 € (LAUNCH20)",
       founder_t: "Built independently by Mirko Leesch 🇩🇪", founder_d: "Native Swift & Apple Silicon software crafted in Barth, Germany — zero VC telemetry, zero cloud lock-in, and no dark-pattern subscriptions. Every cleanup moves strictly to macOS Trash.",
       chk_title: "Unlock DiskSlim AI", chk_plan: "Select Plan:", chk_email: "Your Email (for License Key & Tax Invoice):",
       chk_waiver: "I expressly agree that delivery of the digital license key begins immediately before the 14-day EU withdrawal period expires, and I acknowledge that my right of withdrawal thereby expires (§ 356 Abs. 5 BGB).",
@@ -464,8 +477,8 @@
       chk_rec_sum: "Already paid? Recover your license key by Order-ID"
     },
     de: {
-      nav_buy: "Lifetime kaufen (19 €)",
-      ph_badge_cta: "Featured auf Product Hunt — 20 % Launch-Rabatt (Code: LAUNCH20) ↗",
+      nav_buy: "Lifetime kaufen (15,20 €)",
+      ph_badge_cta: "Heute LIVE auf Product Hunt — 20 % Rabatt (Code: LAUNCH20 → 15,20 €) ↗",
       hero_pill: "100 % Papierkorb-Sicher (Niemals rm -rf) • Hardware-Kopierschutz Ed25519 • Kein Abo",
       hero_h1: "15–80 GB versteckten KI-, Xcode- & Browser-Ballast befreien – plus gelöschte Dateien retten.",
       hero_lead: "Natives 1,1-MB-Swift/SwiftUI-Menüleisten-Werkzeug für macOS 14+ in 8 Sprachen. Findet verwaiste Ollama- & HuggingFace-Blobs, leert Browser-Caches ohne Login-Verlust, prüft USB-Drives vorab mit MacGuardian AI auf Trojaner und rekonstruiert gelöschte Dateien per Magic-Bytes.",
@@ -480,9 +493,15 @@
       f6_t: "🛟 Daten-Rettung & Datei-Rekonstruktion (+15 €)", f6_d: "Kostenloser Vorschau-Scan zeigt rettbare gelöschte Dateien, AutoSave-Puffer & Integritäts-Prozente. Mit dem +15 € Recovery-Aufpreis stellst du gelöschte Dateien wieder her und rekonstruierst JPEG/PNG/PDF per Magic-Bytes.",
       price_h2: "Faire Einmal-Lizenzen (Lifetime) — Garantiert kein Abo", price_sub: "Sofortiger kryptografischer Ed25519-Lizenzschlüssel nach dem Kauf • 100 % offline • Null Telemetrie",
       p0_name: "5-Tage Free Trial (Eingeschränkt)", p0_btn: "Trial herunterladen",
-      p1_sub: "Einmalzahlung • 1 Mac • Lifetime", p1_btn: "Pro Cleaner kaufen — 19 €",
-      p2_sub: "Cleaner (19 €) + Rettung (+15 €) • 1 Mac", p2_btn: "Pro+ Recovery kaufen — 34 €",
-      p3_sub: "MacGuardian Pro + DiskSlim Pro+ Recovery (3 Macs)", p3_btn: "2-App-Suite kaufen — 49 €",
+      promo_banner_lead: "20 % Launch-Rabatt aktiv:",
+      promo_banner_text: "Code",
+      promo_banner_tail: "im  Apple Pay / Karten-Checkout eingeben (wird beim Klick automatisch kopiert!).",
+      p1_promo_hint: "mit Code LAUNCH20 (regulär 19 € • kein Abo)",
+      p2_promo_hint: "mit Code LAUNCH20 (regulär 34 € • 1 Mac)",
+      p3_promo_hint: "mit Code LAUNCH20 (regulär 49 € • 3 Macs)",
+      p1_sub: "Einmalzahlung • 1 Mac • Lifetime", p1_btn: " Pro Cleaner kaufen — 15,20 € (LAUNCH20)",
+      p2_sub: "Cleaner + Magic-Byte Datenrettung • 1 Mac", p2_btn: " Pro+ Recovery kaufen — 27,20 € (LAUNCH20)",
+      p3_sub: "MacGuardian Pro + DiskSlim Pro+ Recovery (3 Macs)", p3_btn: " 2-App-Suite kaufen — 39,20 € (LAUNCH20)",
       founder_t: "Unabhängig entwickelt von Mirko Leesch 🇩🇪", founder_d: "Native Swift- & Apple-Silicon-Software aus Barth (Mecklenburg-Vorpommern) – ohne Cloud-Zwang, ohne Telemetrie und ohne Abo-Fallen. Jede Bereinigung verschiebt ausschließlich sicher in den macOS-Papierkorb.",
       chk_title: "DiskSlim AI freischalten", chk_plan: "Tarif wählen:", chk_email: "Deine E-Mail (für Lizenzschlüssel & Rechnung):",
       chk_waiver: "Ich stimme ausdrücklich zu, dass mit der Bereitstellung des digitalen Lizenzschlüssels vor Ablauf der Widerrufsfrist sofort begonnen wird, und mir ist bekannt, dass mein Widerrufsrecht dadurch erlischt (§ 356 Abs. 5 BGB).",
@@ -609,6 +628,7 @@
   setLang(currentLang);
 
   function openCheckout(plan) {
+    try { navigator.clipboard.writeText('LAUNCH20'); } catch (_) {}
     document.getElementById('planSelect').value = plan;
     updatePlanSummary();
     document.getElementById('checkoutStatus').style.display = 'none';
@@ -677,6 +697,7 @@
       const d = await r.json();
       if (r.ok && d.checkout_url) {
         try { localStorage.setItem('ds_fiat_email', email); } catch (_) {}
+        try { navigator.clipboard.writeText('LAUNCH20'); } catch (_) {}
         window.location.href = d.checkout_url;
       } else if (r.ok && d.provider === 'sepa_invoice') {
         showStatus(
