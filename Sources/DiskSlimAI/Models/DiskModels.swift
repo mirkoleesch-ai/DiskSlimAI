@@ -1,4 +1,58 @@
 import Foundation
+import SwiftUI
+
+// MARK: - DiskSlim AI Signature Studio Palette (Arctic Glacier Cyan `#0EA5E9` -> Deep Ocean `#0284C7`)
+
+extension Color {
+    static let dsIndigo  = Color(red: 0x0E / 255.0, green: 0xA5 / 255.0, blue: 0xE9 / 255.0) // Arctic Glacier Primary
+    static let dsBlue    = Color(red: 0x02 / 255.0, green: 0x84 / 255.0, blue: 0xC7 / 255.0) // Deep Glacier Blue
+    static let dsCyan    = Color(red: 0x38 / 255.0, green: 0xBD / 255.0, blue: 0xF8 / 255.0) // Frost Mist Accent
+    static let dsEmerald = Color(red: 0x10 / 255.0, green: 0xB9 / 255.0, blue: 0x81 / 255.0)
+}
+
+// MARK: - Unified Drive Target Selection (For Bereinigung & Recovery Tabs)
+
+struct SelectableDriveInfo: Identifiable, Hashable, Sendable {
+    static let internalBootID = "/"
+    static let allDrivesID = "__ALL_DRIVES__"
+
+    let id: String
+    let name: String
+    let path: String
+    let isInternalBoot: Bool
+    let isAllDrivesAggregate: Bool
+    let totalBytes: Int64
+    let availableBytes: Int64
+    let fileSystemType: String
+
+    var usedBytes: Int64 {
+        max(0, totalBytes - availableBytes)
+    }
+
+    var usedFraction: Double {
+        guard totalBytes > 0 else { return 0 }
+        return min(1.0, max(0.0, Double(usedBytes) / Double(totalBytes)))
+    }
+
+    var formattedAvailable: String {
+        ByteCountFormatter.string(fromByteCount: availableBytes, countStyle: .file)
+    }
+
+    var formattedTotal: String {
+        ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
+    }
+
+    var symbolName: String {
+        if isAllDrivesAggregate { return "square.stack.3d.up.fill" }
+        return isInternalBoot ? "internaldrive.fill" : "externaldrive.fill"
+    }
+}
+
+enum RecoveryDriveScope: Equatable, Sendable {
+    case allDrives
+    case internalBootOnly
+    case specificVolume(URL)
+}
 
 // MARK: - Storage Categories & Reclaimable Item Models
 
@@ -42,6 +96,36 @@ enum SafetyConfidence: String, Codable, Sendable {
     case manualOptIn = "Manual Opt-In"
 }
 
+struct ReclaimableSubItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let path: String
+    let sizeBytes: Int64
+    let lastAccessedDate: Date?
+    let daysSinceAccess: Int
+    let isActiveRecentBuild: Bool
+    var isSelected: Bool
+
+    var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
+    }
+}
+
+struct TrashPreviewTarget: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let displayPath: String
+    let rawPath: String
+    let sizeBytes: Int64
+    let category: CleanupCategory
+    let associatedExclusivePaths: [String]
+
+    var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
+    }
+}
+
 struct ReclaimableItem: Identifiable, Hashable, Sendable {
     let id: String
     let category: CleanupCategory
@@ -54,6 +138,57 @@ struct ReclaimableItem: Identifiable, Hashable, Sendable {
     let safety: SafetyConfidence
     var isSelected: Bool
     let duplicateGroupHash: String?
+    var associatedPaths: [String] = []
+    var subItems: [ReclaimableSubItem] = []
+
+    var hasSubItems: Bool {
+        !subItems.isEmpty
+    }
+
+    var selectedSubItems: [ReclaimableSubItem] {
+        subItems.filter(\.isSelected)
+    }
+
+    var effectiveSelectedBytes: Int64 {
+        if subItems.isEmpty {
+            return isSelected ? sizeBytes : 0
+        }
+        return selectedSubItems.reduce(0) { $0 + $1.sizeBytes }
+    }
+
+    var effectiveSelectedTargetCount: Int {
+        if subItems.isEmpty {
+            return isSelected ? 1 : 0
+        }
+        return selectedSubItems.count
+    }
+
+    var isPartiallySelected: Bool {
+        !subItems.isEmpty && !selectedSubItems.isEmpty && selectedSubItems.count < subItems.count
+    }
+
+    var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
+    }
+
+    var formattedDisplaySize: String {
+        guard !subItems.isEmpty else { return formattedSize }
+        let sel = selectedSubItems
+        if sel.isEmpty || sel.count == subItems.count {
+            return formattedSize
+        }
+        let selStr = ByteCountFormatter.string(fromByteCount: effectiveSelectedBytes, countStyle: .file)
+        return "\(selStr) / \(formattedSize)"
+    }
+}
+
+struct SpaceLensNode: Identifiable, Hashable, Sendable {
+    var id: String { path }
+    let name: String
+    let path: String
+    let isDirectory: Bool
+    let sizeBytes: Int64
+    let fractionOfParent: Double
 
     var formattedSize: String {
         ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)

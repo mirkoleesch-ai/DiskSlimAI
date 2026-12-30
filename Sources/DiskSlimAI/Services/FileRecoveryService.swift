@@ -27,22 +27,87 @@ enum FileRecoveryService {
         homeDir: URL = FileManager.default.homeDirectoryForCurrentUser,
         externalVolumeURLs: [URL] = [],
         corruptedContainerURLs: [URL] = [],
-        includeAPFSSnapshotCheck: Bool = true
+        includeAPFSSnapshotCheck: Bool = true,
+        driveScope: RecoveryDriveScope = .allDrives
     ) -> [RecoverableFileItem] {
         var found: [RecoverableFileItem] = []
         let fm = FileManager.default
 
-        // A. Deleted files in local macOS Trash (`~/.Trash`)
-        let localTrash = homeDir.appendingPathComponent(".Trash", isDirectory: true)
-        collectRecoverableDirectoryFiles(
-            in: localTrash,
-            sourceKind: .localTrash,
-            maxFiles: 400,
-            into: &found
-        )
+        let scanInternal: Bool
+        let targetExternalVolumes: [URL]
+        switch driveScope {
+        case .allDrives:
+            scanInternal = true
+            targetExternalVolumes = externalVolumeURLs
+        case .internalBootOnly:
+            scanInternal = true
+            targetExternalVolumes = []
+        case .specificVolume(let volURL):
+            scanInternal = false
+            targetExternalVolumes = [volURL]
+        }
 
-        // B. Deleted files in external drive hidden `.Trashes` (`/Volumes/<Drive>/.Trashes/<uid>`)
-        for vol in externalVolumeURLs {
+        if scanInternal {
+            // A. Deleted files in local macOS Trash (`~/.Trash`)
+            let localTrash = homeDir.appendingPathComponent(".Trash", isDirectory: true)
+            collectRecoverableDirectoryFiles(
+                in: localTrash,
+                sourceKind: .localTrash,
+                maxFiles: 400,
+                into: &found
+            )
+
+            // C. Orphaned macOS AutoSave & Crash-Recovery Buffers (`~/Library/Autosave Information`)
+            let autosaveDirs: [URL] = [
+                homeDir.appendingPathComponent("Library/Autosave Information", isDirectory: true),
+                homeDir.appendingPathComponent("Library/Application Support/CloudDocs/session/r", isDirectory: true),
+            ]
+            for dir in autosaveDirs where fm.fileExists(atPath: dir.path) {
+                collectRecoverableDirectoryFiles(
+                    in: dir,
+                    sourceKind: .autosaveBuffer,
+                    maxFiles: 200,
+                    into: &found
+                )
+            }
+
+            // Auto-inspect `~/Downloads` for broken `.part`, `.crdownload`, `.download`, or `.corrupt` files (<= 64 MB)
+            let dlDir = homeDir.appendingPathComponent("Downloads", isDirectory: true)
+            if let dlFiles = try? fm.contentsOfDirectory(at: dlDir, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey], options: [.skipsHiddenFiles]) {
+                let partialExts: Set<String> = ["part", "crdownload", "partial", "corrupt", "raw", "bin"]
+                for f in dlFiles where partialExts.contains(f.pathExtension.lowercased()) {
+                    let sz = (try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                    if sz > 512 && sz <= 64 * 1024 * 1024 {
+                        found.append(contentsOf: carveBinaryStreams(from: f))
+                    }
+                }
+            }
+
+            // E. Local APFS Time Machine Snapshots (`tmutil listlocalsnapshots /`)
+            if includeAPFSSnapshotCheck {
+                let snapshots = listLocalAPFSSnapshots()
+                for snap in snapshots.prefix(5) {
+                    found.append(
+                        RecoverableFileItem(
+                            id: "apfs_snap|\(snap)",
+                            fileName: "APFS Time-Snapshot (\(snap))",
+                            fileExtension: "apfs",
+                            sizeBytes: 0,
+                            originSource: .apfsSnapshotInfo,
+                            sourcePath: "/",
+                            carveOffset: nil,
+                            carveLength: nil,
+                            integrityPercent: 100,
+                            deletedOrModifiedDate: Date(),
+                            isSelected: false
+                        )
+                    )
+                }
+            }
+        }
+
+        // B. Deleted files, `.TemporaryItems`, orphaned AutoSave/backup buffers, & damaged fragments on selected External Drives!
+        for vol in targetExternalVolumes {
             let trashes = vol.appendingPathComponent(".Trashes", isDirectory: true)
             if fm.fileExists(atPath: trashes.path) {
                 collectRecoverableDirectoryFiles(
@@ -52,60 +117,22 @@ enum FileRecoveryService {
                     into: &found
                 )
             }
+            let tempItems = vol.appendingPathComponent(".TemporaryItems", isDirectory: true)
+            if fm.fileExists(atPath: tempItems.path) {
+                collectRecoverableDirectoryFiles(
+                    in: tempItems,
+                    sourceKind: .autosaveBuffer,
+                    maxFiles: 150,
+                    into: &found
+                )
+            }
+            collectExternalVolumeOrphansAndFragments(in: vol, into: &found)
         }
 
-        // C. Orphaned macOS AutoSave & Crash-Recovery Buffers (`~/Library/Autosave Information`)
-        let autosaveDirs: [URL] = [
-            homeDir.appendingPathComponent("Library/Autosave Information", isDirectory: true),
-            homeDir.appendingPathComponent("Library/Application Support/CloudDocs/session/r", isDirectory: true),
-        ]
-        for dir in autosaveDirs where fm.fileExists(atPath: dir.path) {
-            collectRecoverableDirectoryFiles(
-                in: dir,
-                sourceKind: .autosaveBuffer,
-                maxFiles: 200,
-                into: &found
-            )
-        }
-
-        // D. Deep Binary Magic-Byte Carving & Reconstruction from corrupted files, `.part`/`.crdownload` fragments, or raw images
+        // D. Deep Binary Magic-Byte Carving & Reconstruction from user-picked corrupted files/images
         for rawURL in corruptedContainerURLs where fm.fileExists(atPath: rawURL.path) {
             let carved = carveBinaryStreams(from: rawURL)
             found.append(contentsOf: carved)
-        }
-
-        // Also auto-inspect `~/Downloads` for broken `.part`, `.crdownload`, `.download`, or `.corrupt` files (<= 64 MB) to offer instant binary reconstruction!
-        let dlDir = homeDir.appendingPathComponent("Downloads", isDirectory: true)
-        if let dlFiles = try? fm.contentsOfDirectory(at: dlDir, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey], options: [.skipsHiddenFiles]) {
-            let partialExts: Set<String> = ["part", "crdownload", "partial", "corrupt", "raw", "bin"]
-            for f in dlFiles where partialExts.contains(f.pathExtension.lowercased()) {
-                let sz = (try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                if sz > 512 && sz <= 64 * 1024 * 1024 {
-                    found.append(contentsOf: carveBinaryStreams(from: f))
-                }
-            }
-        }
-
-        // E. Local APFS Time Machine Snapshots (`tmutil listlocalsnapshots /`) — informational point-in-time recovery markers
-        if includeAPFSSnapshotCheck {
-            let snapshots = listLocalAPFSSnapshots()
-            for snap in snapshots.prefix(5) {
-                found.append(
-                    RecoverableFileItem(
-                        id: "apfs_snap|\(snap)",
-                        fileName: "APFS Time-Snapshot (\(snap))",
-                        fileExtension: "apfs",
-                        sizeBytes: 0,
-                        originSource: .apfsSnapshotInfo,
-                        sourcePath: "/",
-                        carveOffset: nil,
-                        carveLength: nil,
-                        integrityPercent: 100,
-                        deletedOrModifiedDate: Date(),
-                        isSelected: false
-                    )
-                )
-            }
         }
 
         return found.sorted { a, b in
@@ -437,6 +464,63 @@ enum FileRecoveryService {
             if !fm.fileExists(atPath: candidate.path) { return candidate }
         }
         return dir.appendingPathComponent("\(UUID().uuidString.prefix(6))_\(cleanName)")
+    }
+
+    private static func collectExternalVolumeOrphansAndFragments(
+        in volURL: URL,
+        into out: inout [RecoverableFileItem]
+    ) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: volURL.path),
+              let enumerator = fm.enumerator(
+                  at: volURL,
+                  includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
+                  options: [.skipsHiddenFiles, .skipsPackageDescendants]
+              ) else { return }
+
+        let partialExts: Set<String> = ["part", "crdownload", "partial", "corrupt", "raw", "bin", "img"]
+        let orphanExts: Set<String> = ["autosave", "recover", "bak", "tmp", "wbk"]
+        var visited = 0
+
+        for case let fileURL as URL in enumerator {
+            let comps = fileURL.pathComponents
+            if comps.contains("node_modules") || comps.contains(".git") {
+                enumerator.skipDescendants()
+                continue
+            }
+            visited += 1
+            if visited > 3_500 { break }
+
+            let name = fileURL.lastPathComponent
+            let ext = fileURL.pathExtension.lowercased()
+            let isOfficeRecovery = name.hasPrefix("~$") && name.count > 3
+            guard partialExts.contains(ext) || orphanExts.contains(ext) || isOfficeRecovery else { continue }
+
+            guard let vals = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
+                  vals.isRegularFile == true else { continue }
+            let sz = Int64(vals.fileSize ?? 0)
+            guard sz > 128 else { continue }
+
+            if partialExts.contains(ext) && sz <= 64 * 1024 * 1024 {
+                out.append(contentsOf: carveBinaryStreams(from: fileURL))
+            } else if orphanExts.contains(ext) || isOfficeRecovery {
+                out.append(
+                    RecoverableFileItem(
+                        id: "rec|ext_orphan|\(fileURL.path)",
+                        fileName: name,
+                        fileExtension: ext,
+                        sizeBytes: sz,
+                        originSource: .autosaveBuffer,
+                        sourcePath: fileURL.path,
+                        carveOffset: nil,
+                        carveLength: nil,
+                        integrityPercent: 97,
+                        deletedOrModifiedDate: vals.contentModificationDate,
+                        isSelected: true
+                    )
+                )
+            }
+        }
     }
 
     private static func listLocalAPFSSnapshots() -> [String] {

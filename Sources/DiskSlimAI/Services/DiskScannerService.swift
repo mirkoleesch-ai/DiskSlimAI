@@ -199,7 +199,120 @@ enum DiskScannerService {
             }
         }
 
+        // E. Orphaned Leftovers of Uninstalled Mac Apps (Pearcleaner-grade Application Support / Saved State audit)
+        items.append(contentsOf: scanOrphanedAppLeftovers(homeDir: homeDir))
+
+        // F. Heavy Messenger Media Caches (Telegram / WhatsApp cached videos & media)
+        let groupContainers = homeDir.appendingPathComponent("Library/Group Containers", isDirectory: true)
+        if let groups = try? fm.contentsOfDirectory(at: groupContainers, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+            for grp in groups {
+                let low = grp.lastPathComponent.lowercased()
+                if low.contains("ru.keepcoder.telegram") || low.contains("whatsapp") {
+                    let (bytes, latestDate) = directorySizeAndLatestDate(at: grp, maxFiles: 15_000)
+                    guard bytes >= 120 * 1024 * 1024 else { continue }
+                    let label = low.contains("telegram") ? "Telegram Media & Video Storage" : "WhatsApp Desktop Media Storage"
+                    let days = daysBetween(latestDate, and: Date())
+                    items.append(
+                        ReclaimableItem(
+                            id: "msg_media|\(grp.path)",
+                            category: .everydayMac,
+                            title: label,
+                            subtitle: "Local Messenger Media Container • Manual Opt-In Only",
+                            path: grp.path,
+                            sizeBytes: bytes,
+                            lastAccessedDate: latestDate,
+                            daysSinceAccess: days,
+                            safety: .manualOptIn,
+                            isSelected: false,
+                            duplicateGroupHash: nil
+                        )
+                    )
+                }
+            }
+        }
+
         return items
+    }
+
+    // MARK: - 1A. Orphaned Leftover Folders of Uninstalled Mac Apps
+
+    static func scanOrphanedAppLeftovers(homeDir: URL) -> [ReclaimableItem] {
+        let fm = FileManager.default
+        var installedIDs: Set<String> = []
+        var installedNames: Set<String> = []
+
+        let appRoots = [
+            URL(fileURLWithPath: "/Applications", isDirectory: true),
+            URL(fileURLWithPath: "/System/Applications", isDirectory: true),
+            homeDir.appendingPathComponent("Applications", isDirectory: true)
+        ]
+        for root in appRoots {
+            guard let list = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { continue }
+            for u in list where u.pathExtension.lowercased() == "app" {
+                let baseName = u.deletingPathExtension().lastPathComponent.lowercased()
+                    .replacingOccurrences(of: " ", with: "")
+                installedNames.insert(baseName)
+                if let b = Bundle(url: u), let bid = b.bundleIdentifier?.lowercased() {
+                    installedIDs.insert(bid)
+                    let parts = bid.split(separator: ".").map(String.init)
+                    if let last = parts.last, last.count >= 4 {
+                        installedNames.insert(last)
+                    }
+                }
+            }
+        }
+
+        // Always protect Apple, CLI runtimes, browsers, developer toolchains & our own Mac Suite
+        let protectedTokens = [
+            "apple", "icloud", "safari", "webkit", "google", "chrome", "firefox", "mozilla", "brave", "arc",
+            "microsoft", "adobe", "jetbrains", "code", "cursor", "windsurf", "claude", "openai", "ollama",
+            "docker", "homebrew", "steam", "epic", "discord", "slack", "zoom", "telegram", "whatsapp",
+            "macguardian", "diskslim", "dictatebar", "shrinkdrop", "vaultscan", "taxsnap", "clipbrain", "subguard",
+            "knowledge", "cloudkit", "crashreporter", "addressbook", "callhistory", "dock", "finder", "spotlight", "syncservices"
+        ]
+
+        var leftovers: [ReclaimableItem] = []
+        let candidateRoots: [(URL, String)] = [
+            (homeDir.appendingPathComponent("Library/Saved Application State", isDirectory: true), "Saved Window State"),
+            (homeDir.appendingPathComponent("Library/Application Support", isDirectory: true), "Application Support")
+        ]
+
+        for (dirRoot, kindLabel) in candidateRoots {
+            guard let children = try? fm.contentsOfDirectory(at: dirRoot, includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey], options: [.skipsHiddenFiles]) else { continue }
+            for child in children {
+                let rawName = child.lastPathComponent
+                let low = rawName.lowercased()
+                let stripped = low
+                    .replacingOccurrences(of: ".savedstate", with: "")
+                    .replacingOccurrences(of: " ", with: "")
+                if protectedTokens.contains(where: { low.contains($0) }) { continue }
+                if installedIDs.contains(stripped) || installedNames.contains(stripped) { continue }
+                if installedNames.contains(where: { $0.count >= 4 && (stripped.contains($0) || $0.contains(stripped)) }) { continue }
+                if installedIDs.contains(where: { stripped.hasPrefix($0) || $0.hasPrefix(stripped) }) { continue }
+
+                let (bytes, latestDate) = directorySizeAndLatestDate(at: child, maxFiles: 6_000)
+                let minThreshold: Int64 = kindLabel == "Saved Window State" ? (2 * 1024 * 1024) : (12 * 1024 * 1024)
+                let days = daysBetween(latestDate, and: Date())
+                guard bytes >= minThreshold, days >= 21 else { continue }
+
+                leftovers.append(
+                    ReclaimableItem(
+                        id: "leftover|\(child.path)",
+                        category: .everydayMac,
+                        title: "App-Rest: \(rawName)",
+                        subtitle: "Verwaister \(kindLabel)-Ordner (\(days)T inaktiv • App nicht in /Applications)",
+                        path: child.path,
+                        sizeBytes: bytes,
+                        lastAccessedDate: latestDate,
+                        daysSinceAccess: days,
+                        safety: .manualOptIn,
+                        isSelected: false,
+                        duplicateGroupHash: nil
+                    )
+                )
+            }
+        }
+        return leftovers
     }
 
     // MARK: - 1B. Cookie-, Tracking- & Browser-Website-Data Caches (Safe Caches Auto-Selected, Active Login Cookies Protected!)
@@ -316,15 +429,17 @@ enum DiskScannerService {
 
     // MARK: - 2. Local AI & LLM Model Bloat (Ollama, HuggingFace, LM Studio, MLX, Whisper/PyTorch)
 
-    static func scanAIModelBloat(homeDir: URL) -> [ReclaimableItem] {
+    static func scanAIModelBloat(homeDir: URL, minOllamaManifestBytes: Int64 = 50 * 1024 * 1024) -> [ReclaimableItem] {
         var items: [ReclaimableItem] = []
         let fm = FileManager.default
 
-        // A. Ollama Manifests + Orphaned Blobs (`~/.ollama/models`)
+        // A. Ollama Manifests + Orphaned Blobs (`~/.ollama/models`) — P0 Fix: Accurate Exclusive Blob Size & Atomic Trash!
         let ollamaModels = homeDir.appendingPathComponent(".ollama/models", isDirectory: true)
         let manifestsRoot = ollamaModels.appendingPathComponent("manifests", isDirectory: true)
         let blobsRoot = ollamaModels.appendingPathComponent("blobs", isDirectory: true)
         var referencedBlobNames: Set<String> = []
+        var blobReferenceCounts: [String: Int] = [:]
+        var parsedManifests: [(url: URL, label: String, modDate: Date?, blobNames: [String])] = []
 
         if fm.fileExists(atPath: manifestsRoot.path),
            let enumerator = fm.enumerator(at: manifestsRoot, includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey], options: [.skipsHiddenFiles]) {
@@ -334,14 +449,10 @@ enum DiskScannerService {
                       let raw = try? Data(contentsOf: fileURL),
                       let json = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] else { continue }
 
-                // Extract human-readable model tag from path `.../library/<model>/<tag>`
                 let comps = fileURL.pathComponents
-                let modelLabel: String
-                if comps.count >= 2 {
-                    modelLabel = "\(comps[comps.count - 2]):\(comps[comps.count - 1])"
-                } else {
-                    modelLabel = fileURL.lastPathComponent
-                }
+                let modelLabel: String = comps.count >= 2
+                    ? "\(comps[comps.count - 2]):\(comps[comps.count - 1])"
+                    : fileURL.lastPathComponent
 
                 var digests: [String] = []
                 if let cfg = json["config"] as? [String: Any], let d = cfg["digest"] as? String {
@@ -352,38 +463,49 @@ enum DiskScannerService {
                         if let d = l["digest"] as? String { digests.append(d) }
                     }
                 }
-                for d in digests {
-                    let blobFile = d.replacingOccurrences(of: ":", with: "-")
-                    referencedBlobNames.insert(blobFile)
+                let uniqueBlobNames = Array(Set(digests.map { $0.replacingOccurrences(of: ":", with: "-") }))
+                for bName in uniqueBlobNames {
+                    referencedBlobNames.insert(bName)
+                    blobReferenceCounts[bName, default: 0] += 1
                 }
+                parsedManifests.append((fileURL, modelLabel, vals.contentModificationDate, uniqueBlobNames))
+            }
+        }
 
-                //Note: Deleting a manifest file cleanly unregisters it, while orphaned blobs hold the raw GBs;
-                // Show orphaned blobs directly for safe 1-click space recovery, and list full inactive models (>=30d) as manual opt-in!
-                var modelBytes: Int64 = 0
-                for d in digests {
-                    let bf = blobsRoot.appendingPathComponent(d.replacingOccurrences(of: ":", with: "-"))
-                    if let bsz = (try? bf.resourceValues(forKeys: [.fileSizeKey]))?.fileSize {
-                        modelBytes += Int64(bsz)
+        for entry in parsedManifests {
+            var totalModelBytes: Int64 = 0
+            var exclusiveBytes: Int64 = 0
+            var exclusiveBlobPaths: [String] = []
+            for bName in entry.blobNames {
+                let bf = blobsRoot.appendingPathComponent(bName)
+                if let bsz = (try? bf.resourceValues(forKeys: [.fileSizeKey]))?.fileSize {
+                    totalModelBytes += Int64(bsz)
+                    if (blobReferenceCounts[bName] ?? 0) <= 1 {
+                        exclusiveBytes += Int64(bsz)
+                        exclusiveBlobPaths.append(bf.path)
                     }
                 }
-                let days = daysBetween(vals.contentModificationDate, and: Date())
-                if modelBytes >= 50 * 1024 * 1024 {
-                    items.append(
-                        ReclaimableItem(
-                            id: "ollama_manifest|\(fileURL.path)",
-                            category: .aiModels,
-                            title: "Ollama Model: \(modelLabel) (\(ByteCountFormatter.string(fromByteCount: modelBytes, countStyle: .file)) layers)",
-                            subtitle: "Installed \(days)d ago • Manual Opt-In (Manifest)",
-                            path: fileURL.path,
-                            sizeBytes: Int64((try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 1024),
-                            lastAccessedDate: vals.contentModificationDate,
-                            daysSinceAccess: days,
-                            safety: .manualOptIn,
-                            isSelected: false,
-                            duplicateGroupHash: nil
-                        )
+            }
+            let days = daysBetween(entry.modDate, and: Date())
+            let displayBytes = max(exclusiveBytes, totalModelBytes)
+            if displayBytes >= minOllamaManifestBytes {
+                let manifestFileBytes = Int64((try? entry.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 1024)
+                items.append(
+                    ReclaimableItem(
+                        id: "ollama_manifest|\(entry.url.path)",
+                        category: .aiModels,
+                        title: "Ollama Model: \(entry.label)",
+                        subtitle: "Lokales LLM (\(days)T alt) • Entfernt Manifest + \(exclusiveBlobPaths.count) exklusive Gewicht-Layer",
+                        path: entry.url.path,
+                        sizeBytes: max(manifestFileBytes, exclusiveBytes > 0 ? exclusiveBytes : totalModelBytes),
+                        lastAccessedDate: entry.modDate,
+                        daysSinceAccess: days,
+                        safety: .manualOptIn,
+                        isSelected: false,
+                        duplicateGroupHash: nil,
+                        associatedPaths: exclusiveBlobPaths
                     )
-                }
+                )
             }
         }
 
@@ -477,15 +599,26 @@ enum DiskScannerService {
         return items
     }
 
-    // MARK: - 3. Developer & Build Bloat (Xcode, SwiftPM, Homebrew, npm/uv/pip, Stale node_modules)
+    // MARK: - 3. Developer & Build Bloat (Per-Project Xcode DerivedData, SwiftPM, Homebrew, npm/uv/pip, Stale node_modules)
 
-    static func scanDeveloperBloat(homeDir: URL, staleNodeModulesDays: Int) -> [ReclaimableItem] {
+    static func scanDeveloperBloat(
+        homeDir: URL,
+        staleNodeModulesDays: Int,
+        minDerivedDataBytes: Int64 = 2 * 1024 * 1024
+    ) -> [ReclaimableItem] {
         var items: [ReclaimableItem] = []
         let fm = FileManager.default
 
+        if let derivedDataItem = scanXcodeDerivedDataItem(homeDir: homeDir, minTotalBytes: minDerivedDataBytes) {
+            items.append(derivedDataItem)
+        }
+
         let knownDevDirs: [(String, String, Bool)] = [
-            ("Library/Developer/Xcode/DerivedData", "Xcode DerivedData (Build Artifacts)", true),
+            ("Library/Developer/Xcode/Archives", "Xcode Old App Archives (.xcarchive)", false),
             ("Library/Developer/Xcode/iOS DeviceSupport", "Xcode Old iOS Device Symbols", false),
+            ("Library/Developer/CoreSimulator/Caches", "Xcode iOS Simulator Caches", true),
+            ("Library/Developer/CoreSimulator/Devices", "Xcode iOS Simulator Virtual Devices", false),
+            ("Library/Containers/com.docker.docker/Data/vms", "Docker Desktop Linux VM Disk Image", false),
             ("Library/Caches/Homebrew", "Homebrew Downloaded Packages Cache", true),
             ("Library/Caches/org.swift.swiftpm", "Swift Package Manager Cache", true),
             ("Library/Caches/pip", "Python pip Download Cache", true),
@@ -528,6 +661,181 @@ enum DiskScannerService {
         }
 
         return items
+    }
+
+    /// Scans `~/Library/Developer/Xcode/DerivedData` down to individual `<ProjectName>-<Hash>` targets
+    /// so developers can inspect and uncheck active workspace builds (`< 18h` untouched by default)
+    /// while safely moving stale project build folders and module caches to macOS Trash.
+    static func scanXcodeDerivedDataItem(
+        homeDir: URL,
+        minTotalBytes: Int64 = 2 * 1024 * 1024,
+        activeBuildProtectionWindowHours: Double = 18.0,
+        now: Date = Date()
+    ) -> ReclaimableItem? {
+        let fm = FileManager.default
+        let derivedRoot = homeDir.appendingPathComponent("Library/Developer/Xcode/DerivedData", isDirectory: true)
+        guard fm.fileExists(atPath: derivedRoot.path) else { return nil }
+
+        guard let children = try? fm.contentsOfDirectory(
+            at: derivedRoot,
+            includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return nil
+        }
+
+        var subItems: [ReclaimableSubItem] = []
+        var latestOverall: Date? = nil
+        var totalSubBytes: Int64 = 0
+
+        for child in children {
+            let folderName = child.lastPathComponent
+            if folderName == ".DS_Store" { continue }
+            let (bytes, latestChildDate) = directorySizeAndLatestDate(at: child, maxFiles: 18_000)
+            guard bytes >= 64 * 1024 else { continue }
+
+            totalSubBytes += bytes
+            if let m = latestChildDate {
+                if latestOverall == nil || m > latestOverall! { latestOverall = m }
+            }
+
+            let days = daysBetween(latestChildDate, and: now)
+            let hoursSinceTouch: Double = {
+                guard let m = latestChildDate else { return 9999.0 }
+                return max(0.0, now.timeIntervalSince(m) / 3_600.0)
+            }()
+
+            let (cleanTitle, detailSubtitle, isSharedCache) = describeDerivedDataTarget(
+                at: child,
+                folderName: folderName,
+                homePath: homeDir.path,
+                daysOld: days,
+                hoursOld: hoursSinceTouch
+            )
+
+            // Active workspace builds touched within the protection window stay unchecked by default
+            // so Xcode keeps warm incremental build & indexing caches for today's project!
+            let isRecentWorkspaceBuild = (!isSharedCache && hoursSinceTouch < activeBuildProtectionWindowHours)
+            let defaultSelected = !isRecentWorkspaceBuild
+
+            subItems.append(
+                ReclaimableSubItem(
+                    id: "derived_sub|\(child.path)",
+                    title: cleanTitle,
+                    subtitle: detailSubtitle,
+                    path: child.path,
+                    sizeBytes: bytes,
+                    lastAccessedDate: latestChildDate,
+                    daysSinceAccess: days,
+                    isActiveRecentBuild: isRecentWorkspaceBuild,
+                    isSelected: defaultSelected
+                )
+            )
+        }
+
+        if subItems.isEmpty {
+            let (fallbackBytes, fallbackDate) = directorySizeAndLatestDate(at: derivedRoot, maxFiles: 25_000)
+            guard fallbackBytes >= minTotalBytes else { return nil }
+            let days = daysBetween(fallbackDate, and: now)
+            return ReclaimableItem(
+                id: "dev|\(derivedRoot.path)",
+                category: .devCaches,
+                title: "Xcode DerivedData (Build Artifacts)",
+                subtitle: "~/Library/Developer/Xcode/DerivedData • Rebuilds automatically when needed",
+                path: derivedRoot.path,
+                sizeBytes: fallbackBytes,
+                lastAccessedDate: fallbackDate,
+                daysSinceAccess: days,
+                safety: .safeCache,
+                isSelected: true,
+                duplicateGroupHash: nil
+            )
+        }
+
+        guard totalSubBytes >= minTotalBytes else { return nil }
+        subItems.sort { $0.sizeBytes > $1.sizeBytes }
+
+        let activeProtectedCount = subItems.filter(\.isActiveRecentBuild).count
+        let selectedDefaultCount = subItems.filter(\.isSelected).count
+        let overallDays = daysBetween(latestOverall, and: now)
+
+        let subSummary: String
+        if activeProtectedCount > 0 {
+            subSummary = "~/Library/Developer/Xcode/DerivedData • \(selectedDefaultCount)/\(subItems.count) targets selected (\(activeProtectedCount) active <18h kept warm)"
+        } else {
+            subSummary = "~/Library/Developer/Xcode/DerivedData • \(subItems.count) Xcode targets (expand to select per project)"
+        }
+
+        return ReclaimableItem(
+            id: "dev|\(derivedRoot.path)",
+            category: .devCaches,
+            title: "Xcode DerivedData (\(subItems.count) Targets)",
+            subtitle: subSummary,
+            path: derivedRoot.path,
+            sizeBytes: totalSubBytes,
+            lastAccessedDate: latestOverall,
+            daysSinceAccess: overallDays,
+            safety: .safeCache,
+            isSelected: selectedDefaultCount > 0,
+            duplicateGroupHash: nil,
+            associatedPaths: [],
+            subItems: subItems
+        )
+    }
+
+    private static func describeDerivedDataTarget(
+        at childURL: URL,
+        folderName: String,
+        homePath: String,
+        daysOld: Int,
+        hoursOld: Double
+    ) -> (title: String, subtitle: String, isSharedCache: Bool) {
+        let lower = folderName.lowercased()
+        if lower == "modulecache.noindex" || lower == "modulecache" {
+            return ("Swift & Clang ModuleCache", "\(folderName) • Shared compiler module cache (\(daysOld)d)", true)
+        }
+        if lower == "sdkstatcaches.noindex" || lower.hasPrefix("sdkstatcaches") {
+            return ("Xcode SDK Stat Caches", "\(folderName) • SDK stat cache (\(daysOld)d)", true)
+        }
+        if lower == "symbolcache.noindex" || lower == "symbolcache" {
+            return ("Xcode Symbol Cache", "\(folderName) • Debug symbol index (\(daysOld)d)", true)
+        }
+
+        // Parse `<ProjectName>-<28charHash>` if present
+        var parsedProject = folderName
+        if let dashRange = folderName.range(of: "-", options: .backwards) {
+            let prefix = String(folderName[..<dashRange.lowerBound])
+            let suffix = String(folderName[dashRange.upperBound...])
+            let isXcodeHash = suffix.count >= 12 && suffix.count <= 36 && suffix.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+            if !prefix.isEmpty && isXcodeHash {
+                parsedProject = prefix
+            }
+        }
+
+        // Read optional `info.plist` / `Info.plist` for `WorkspacePath`
+        var workspaceHint: String? = nil
+        for plistName in ["info.plist", "Info.plist"] {
+            let plistURL = childURL.appendingPathComponent(plistName)
+            if let raw = try? Data(contentsOf: plistURL),
+               let plist = try? PropertyListSerialization.propertyList(from: raw, options: [], format: nil) as? [String: Any],
+               let wsPath = plist["WorkspacePath"] as? String,
+               !wsPath.isEmpty {
+                let prettyWS = wsPath.hasPrefix(homePath)
+                    ? "~" + String(wsPath.dropFirst(homePath.count))
+                    : wsPath
+                workspaceHint = prettyWS
+                break
+            }
+        }
+
+        let ageBadge = hoursOld < 18.0
+            ? String(format: "Active %.0fh ago (index kept warm)", max(1.0, hoursOld))
+            : (daysOld == 0 ? "Modified <24h ago" : "Untouched \(daysOld)d")
+
+        if let workspaceHint {
+            return (parsedProject, "\(folderName) • \(ageBadge) • \(workspaceHint)", false)
+        }
+        return (parsedProject, "~/Library/Developer/Xcode/DerivedData/\(folderName) • \(ageBadge)", false)
     }
 
     private static func findStaleNodeModules(
@@ -742,5 +1050,48 @@ enum DiskScannerService {
             return "\(appPart.capitalized) Cache"
         }
         return "\(folderName) Cache"
+    }
+
+    // MARK: - 5. Interactive Visual Space Lens Analyzer (DaisyDisk-Style Folder Drill-Down)
+
+    static func scanSpaceLensChildren(at rootURL: URL, maxFilesPerChild: Int = 10_000) -> [SpaceLensNode] {
+        let fm = FileManager.default
+        guard let children = try? fm.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .totalFileAllocatedSizeKey],
+            options: [.skipsPackageDescendants]
+        ) else {
+            return []
+        }
+
+        var rawNodes: [(name: String, path: String, isDir: Bool, bytes: Int64)] = []
+        for child in children {
+            let name = child.lastPathComponent
+            if name == ".DS_Store" || name == ".Trash" { continue }
+            guard let vals = try? child.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .totalFileAllocatedSizeKey]),
+                  vals.isSymbolicLink != true else { continue }
+            let isDir = (vals.isDirectory == true)
+            let bytes: Int64
+            if isDir {
+                bytes = directorySizeAndLatestDate(at: child, maxFiles: maxFilesPerChild).0
+            } else {
+                bytes = Int64(max(vals.fileSize ?? 0, vals.totalFileAllocatedSize ?? 0))
+            }
+            guard bytes >= 256 * 1024 else { continue } // >= 256 KB
+            rawNodes.append((name, child.path, isDir, bytes))
+        }
+
+        rawNodes.sort { $0.bytes > $1.bytes }
+        let top = Array(rawNodes.prefix(40))
+        let maxBytes = max(Int64(1), top.first?.bytes ?? 1)
+        return top.map { entry in
+            SpaceLensNode(
+                name: entry.name,
+                path: entry.path,
+                isDirectory: entry.isDir,
+                sizeBytes: entry.bytes,
+                fractionOfParent: min(1.0, max(0.03, Double(entry.bytes) / Double(maxBytes)))
+            )
+        }
     }
 }

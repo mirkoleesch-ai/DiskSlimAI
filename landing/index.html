@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DiskSlim AI v1.2.1 — Apple Silicon Storage Cleaner, AI Bloat Diet &amp; File Recovery</title>
-  <meta name="description" content="Reclaim 15–80 GB on Apple Silicon Macs in 8 languages: safely move orphaned Ollama/HuggingFace blobs, Xcode caches, cookie bloat &amp; SHA-256 duplicates to Trash. Co-pilots with MacGuardian AI + optional Magic-Byte File Recovery. €19 one-time, no subscription." />
-  <meta property="og:title" content="DiskSlim AI v1.2.1 — Native Apple Silicon Storage Saver &amp; File Recovery" />
-  <meta property="og:description" content="1.1 MB Swift/SwiftUI menu-bar cleaner in 8 languages: Ollama/HF model diet, safe browser caches (logins protected), guarded external drive cleanup with MacGuardian AI &amp; Magic-Byte file recovery." />
+  <title>DiskSlim AI v1.2.2 — Apple Silicon Storage Cleaner, AI Bloat Diet &amp; File Recovery</title>
+  <meta name="description" content="Reclaim 15–80 GB on Apple Silicon Macs in 8 languages: safely move orphaned Ollama/HuggingFace blobs, per-project Xcode DerivedData, cookie bloat &amp; SHA-256 duplicates to Trash with full pre-Trash path preview. Co-pilots with MacGuardian AI + optional Magic-Byte File Recovery. €19 one-time, no subscription." />
+  <meta property="og:title" content="DiskSlim AI v1.2.2 — Native Apple Silicon Storage Saver &amp; File Recovery" />
+  <meta property="og:description" content="1.1 MB Swift/SwiftUI menu-bar cleaner in 8 languages: Ollama/HF manifest reference counting, per-project Xcode DerivedData selection, safe browser caches (logins protected), guarded external drive cleanup with MacGuardian AI &amp; Magic-Byte file recovery." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://macguardian.baseguard402.xyz/diskslim" />
-  <meta property="og:image" content="https://macguardian.baseguard402.xyz/diskslim/og-image.svg?v=1.2.1" />
+  <meta property="og:image" content="https://macguardian.baseguard402.xyz/diskslim/og-image.svg?v=1.2.2" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="canonical" href="https://macguardian.baseguard402.xyz/diskslim" />
   <link rel="alternate" hreflang="x-default" href="https://macguardian.baseguard402.xyz/diskslim" />
@@ -28,7 +28,7 @@
     "name": "DiskSlim AI",
     "operatingSystem": "macOS 14.0+ (Apple Silicon)",
     "applicationCategory": "UtilitiesApplication",
-    "softwareVersion": "1.2.1",
+    "softwareVersion": "1.2.2",
     "inLanguage": ["en", "de", "ja", "es", "fr", "zh-Hans", "pt", "ko"],
     "offers": {
       "@type": "Offer",
@@ -218,7 +218,7 @@
     <div class="brand">
       <div class="brand-badge">💾</div>
       <span>DiskSlim AI</span>
-      <span class="pill">v1.2.1 • 8 Languages</span>
+      <span class="pill">v1.2.2 • 8 Languages</span>
     </div>
     <div class="nav-actions">
       <a href="https://macguardian.baseguard402.xyz" class="btn" style="padding:7px 12px;font-size:0.82rem;">🛡️ MacGuardian AI ↗</a>
@@ -250,23 +250,24 @@
     <p class="lead" data-i18n="hero_lead">Native 1.1 MB Swift/SwiftUI top-bar utility for macOS 14+ in 8 languages. Detects orphaned Ollama &amp; HuggingFace weights, clears safe browser caches without logging you out, pre-screens USB drives with MacGuardian AI, and reconstructs deleted JPEG/PNG/PDF files via Magic-Bytes.</p>
 
     <div class="cta-row">
-      <a class="btn btn-primary" href="/diskslim/DiskSlim-AI-1.2.1-macOS-arm64.zip" data-i18n="cta_dl">⬇ Download 5-Day Free Trial (.zip • macOS 14+)</a>
+      <a class="btn btn-primary" href="/diskslim/DiskSlim-AI-1.2.2-macOS-arm64.zip" onclick="showZipLaunchTip()" data-i18n="cta_dl">⬇ Download 5-Day Free Trial (.zip • macOS 14+)</a>
       <a class="btn btn-indigo" href="#pricing" data-i18n="cta_buy">Unlock Pro Cleaner (€19) or Recovery (+€15)</a>
     </div>
+    <div id="zipLaunchTip" style="display:none;max-width:680px;margin:10px auto 4px;padding:10px 14px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.38);font-size:0.81rem;line-height:1.45;text-align:left;color:#e2e8f0;"></div>
     <div class="brew-box">
       <span>$ brew install --cask mirkoleesch-ai/macguardian/diskslim-ai</span>
       <button class="btn" style="padding:4px 9px;font-size:0.76rem;" onclick="navigator.clipboard.writeText('brew install --cask mirkoleesch-ai/macguardian/diskslim-ai');this.textContent='✓'">Copy</button>
     </div>
     <div style="margin-top:8px;font-size:0.78rem;color:var(--muted);">
-      <a href="/diskslim/DiskSlim-AI-1.2.1-macOS-arm64.zip.sha256">SHA-256 Checksum</a> •
+      <a href="/diskslim/DiskSlim-AI-1.2.2-macOS-arm64.zip.sha256">SHA-256 Checksum</a> •
       <span data-i18n="trial_note">5-Day Restricted Free Trial included (scans all categories + cleans up to 2.0 GB Everyday &amp; Browser Caches)</span>
     </div>
   </section>
 
   <section class="grid-3">
     <div class="card">
-      <h3 data-i18n="f1_t">🧠 Local AI &amp; Dev Diet</h3>
-      <p data-i18n="f1_d">Parses ~/.ollama/models/manifests so active LLM layers stay untouched while dead orphaned multi-GB blobs, old HuggingFace/MLX caches, Xcode DerivedData &amp; stale node_modules move safely to Trash.</p>
+      <h3 data-i18n="f1_t">🧠 Local AI &amp; Per-Project Xcode Diet</h3>
+      <p data-i18n="f1_d">Reference-counts ~/.ollama/models/manifests so shared &amp; active LLM layers stay untouched, lets you pick Xcode DerivedData per project (keeping active &lt;18h builds warm), and shows every full path before moving to Trash.</p>
     </div>
     <div class="card">
       <h3 data-i18n="f2_t">🍪 Safe Browser &amp; Cookie Control</h3>
@@ -316,7 +317,7 @@
           <li style="color:var(--muted);" data-i18n="p0_4">🔒 AI Models, Xcode, Duplicates &amp; USB Cleanup locked</li>
           <li style="color:var(--muted);" data-i18n="p0_5">🔒 File Recovery &amp; Reconstruction locked</li>
         </ul>
-        <a class="btn" href="/diskslim/DiskSlim-AI-1.2.1-macOS-arm64.zip" data-i18n="p0_btn">Download Free Trial</a>
+        <a class="btn" href="/diskslim/DiskSlim-AI-1.2.2-macOS-arm64.zip" onclick="showZipLaunchTip()" data-i18n="p0_btn">Download Free Trial</a>
       </div>
 
       <div class="price-card featured">
@@ -328,7 +329,7 @@
         <ul class="feat-list">
           <li data-i18n="p1_1">✓ Unlimited GB cleanup (no 2 GB cap, never expires)</li>
           <li data-i18n="p1_2">✓ Ollama, HuggingFace, LM Studio &amp; MLX Model Diet</li>
-          <li data-i18n="p1_3">✓ Xcode DerivedData, node_modules &amp; SHA-256 Duplicates</li>
+          <li data-i18n="p1_3">✓ Per-Project Xcode DerivedData, node_modules &amp; SHA-256 Duplicates</li>
           <li data-i18n="p1_4">✓ Smart Search &amp; Guarded External USB/SSD Cleanup</li>
           <li style="color:var(--muted);" data-i18n="p1_5">• Data Recovery optional (+12 € with LAUNCH20)</li>
         </ul>
@@ -436,7 +437,7 @@
     <div id="paneUsdc" style="display:none;">
       <div style="background:#08101a;border:1px solid var(--border);border-radius:10px;padding:12px;font-size:0.83rem;">
         <div data-i18n="chk_usdc_step1">1. Send exact USDC on Base Mainnet (Chain 8453) to:</div>
-        <div style="font-family:ui-monospace,monospace;color:#5eead4;margin:6px 0;word-break:break-all;">0x811B8434b8365b48373a4620C1b9C8436Ea9833b</div>
+        <div id="dsRecipientWalletBox" style="font-family:ui-monospace,monospace;color:#5eead4;margin:6px 0;word-break:break-all;">Opens Jan 1, 2027 at 08:00 UTC (09:00 CET)</div>
         <div id="usdcAmountHint" style="font-weight:700;color:#fff;">Amount: 20.00 USDC</div>
       </div>
       <div style="margin-top:10px;">
@@ -469,7 +470,7 @@
       cta_dl: "⬇ Download 5-Day Free Trial (.zip • macOS 14+)",
       cta_buy: "Unlock Pro Cleaner (€19) or Recovery (+€15)",
       trial_note: "5-Day Restricted Free Trial included (scans all categories + cleans up to 2.0 GB Everyday & Browser Caches)",
-      f1_t: "🧠 Local AI & Dev Diet", f1_d: "Parses ~/.ollama/models/manifests so active LLM layers stay untouched while dead orphaned multi-GB blobs, old HuggingFace/MLX caches, Xcode DerivedData & stale node_modules move safely to Trash.",
+      f1_t: "🧠 Local AI & Per-Project Xcode Diet", f1_d: "Reference-counts ~/.ollama/models/manifests so shared & active LLM layers stay untouched, lets you pick Xcode DerivedData per project (keeping active <18h builds warm), and shows every full path before moving to Trash.",
       f2_t: "🍪 Safe Browser & Cookie Control", f2_d: "Clears gigabytes of Chrome, Safari/WebKit, Brave, Arc, Edge & Firefox ServiceWorker caches while keeping active login cookie stores unselected by default so you never lose active sessions.",
       f3_t: "🛡️ MacGuardian AI External Drive Co-Pilot", f3_d: "Automatically pairs with MacGuardian AI on your Mac to quarantine disguised .pdf.command trojans, ClickFix scripts & U+E0001 prompt injections on USB/SSD drives BEFORE cleaning hidden .Trashes & ._* ghost files.",
       f4_t: "🔍 Natural-Language Smart Search", f4_d: "Type queries like 'videos > 500mb', 'dmg older than 30 days', 'cookies', or 'ollama' across internal folders and mounted external drives in milliseconds.",
@@ -497,7 +498,7 @@
       cta_dl: "⬇ Kostenlosen 5-Tage-Trial laden (.zip • macOS 14+)",
       cta_buy: "Pro Cleaner (19 €) oder Daten-Rettung (+15 €) kaufen",
       trial_note: "5-Tage-Trial inklusive (scannt alle Kategorien + bereinigt bis zu 2,0 GB Alltags- & Browser-Caches)",
-      f1_t: "🧠 Lokale KI- & Entwickler-Diät", f1_d: "Liest Ollama-Manifeste exakt aus: Aktive KI-Modelle bleiben unberührt, während verwaiste Multi-GB-Blobs, HuggingFace/MLX-Caches, Xcode DerivedData & inaktive node_modules sicher in den Papierkorb wandern.",
+      f1_t: "🧠 KI-Manifest- & Projektweise Xcode-Diät", f1_d: "Zählt Ollama-Layer-Referenzen exakt (geteilte & aktive Blobs bleiben geschützt), lässt Xcode DerivedData projektweise wählen (aktive <18h-Builds bleiben warm) und zeigt alle Zielpfade vorab an.",
       f2_t: "🍪 Browser- & Cookie-Caches (Login-Schutz)", f2_d: "Bereinigt Gigabyte an Chrome-, Safari/WebKit-, Brave-, Arc- & Firefox-ServiceWorker-Caches, während Login-Cookies standardmäßig geschützt bleiben.",
       f3_t: "🛡️ Externe Festplatten + MacGuardian Co-Pilot", f3_d: "Kooperiert automatisch mit MacGuardian AI: Erkennt und bannt Tarn-Trojaner (.pdf.command), ClickFix-Skripte & KI-Injections auf USB-Laufwerken in Quarantäne, bevor versteckte .Trashes & ._* Geisterdateien bereinigt werden.",
       f4_t: "🔍 Intelligente Tiefensuche", f4_d: "Suche natürlichsprachig wie 'videos > 500mb', 'dmg älter als 30 tage', 'cookies' oder 'ollama' blitzschnell über Mac und externe Festplatten.",
@@ -707,7 +708,19 @@
         body: JSON.stringify({ email, plan, withdrawal_waiver_accepted: true })
       });
       const d = await r.json();
-      if (r.ok && d.checkout_url) {
+      if (r.ok && d.provider === 'prelaunch_2027_reservation') {
+        try { localStorage.setItem('ds_fiat_email', email); } catch (_) {}
+        const msgText = (currentLang === 'de' ? d.message_de : d.message_en) || d.message;
+        const copyLabel = currentLang === 'de' ? 'VIP-Key kopieren (in DiskSlim unter Lizenz einfügen)' : 'Copy Free VIP Key (paste in DiskSlim → License)';
+        showStatus(
+          `<div style="line-height:1.45;"><strong>${msgText}</strong></div>` +
+          (d.vip_bridge_key
+            ? `<code style="display:block;margin-top:8px;padding:10px;background:#040a10;border:1px solid rgba(94,234,212,0.35);border-radius:7px;color:#5eead4;user-select:all;font-size:0.8rem;">${d.vip_bridge_key}</code>` +
+              `<button class="btn btn-primary" style="margin-top:8px;padding:6px 13px;font-size:0.8rem;" onclick="navigator.clipboard.writeText('${d.vip_bridge_key}');this.textContent='✓ VIP Key Copied!'">${copyLabel}</button>`
+            : ''),
+          true
+        );
+      } else if (r.ok && d.checkout_url) {
         try { localStorage.setItem('ds_fiat_email', email); } catch (_) {}
         try { navigator.clipboard.writeText('LAUNCH20'); } catch (_) {}
         window.location.href = d.checkout_url;
@@ -785,13 +798,39 @@
     }
   }
 
-  // Auto-adapt EUR button label to live gateway state (`polar` vs `sepa_invoice` fallback)
+  function showZipLaunchTip() {
+    const box = document.getElementById('zipLaunchTip');
+    if (!box) return;
+    box.style.display = 'block';
+    box.innerHTML = currentLang === 'de'
+      ? '✓ <strong>Download gestartet (Apple-notarisiert • Developer ID: Mirko Leesch):</strong> Ziehe <code>DiskSlim AI.app</code> nach dem Entpacken in <code>/Applications</code> (Programme).<br/>💡 <em>Tipp: Am schnellsten per Homebrew (<code>brew install --cask mirkoleesch-ai/macguardian/diskslim-ai</code>) – oder falls macOS Sequoia beim ersten Start fragt: Systemeinstellungen → Datenschutz &amp; Sicherheit → „Trotzdem öffnen“.</em>'
+      : '✓ <strong>Download started (Apple-notarized • Developer ID: Mirko Leesch):</strong> After unzipping, drag <code>DiskSlim AI.app</code> into <code>/Applications</code>.<br/>💡 <em>Tip: Fastest install is 1-line Homebrew (<code>brew install --cask mirkoleesch-ai/macguardian/diskslim-ai</code>) — or if macOS Sequoia prompts on first launch: System Settings → Privacy &amp; Security → "Open Anyway".</em>';
+  }
+
+  // Auto-adapt EUR button & Base-USDC wallet to live gateway / 2027 prelaunch state
   (async function syncLiveFiatGatewayBadge() {
     try {
       const r = await fetch('/api/v1/diskslim/payment-info');
       if (!r.ok) return;
       const info = await r.json();
-      if (!info.fiat_enabled) {
+      const wBox = document.getElementById('dsRecipientWalletBox');
+      if (wBox) {
+        if (info.recipient_wallet) {
+          wBox.textContent = info.recipient_wallet;
+        } else if (info.launch_scheduled_utc) {
+          wBox.textContent = currentLang === 'de'
+            ? 'Startet am 01.01.2027 um 09:00 Uhr MEZ (heute 0 € Reservierung + Gratis VIP-Key im Apple-Pay-Tab!)'
+            : 'Opens Jan 1, 2027 at 08:00 UTC (use the Apple Pay / EUR tab today for €0 reservation + instant free VIP Key!)';
+        }
+      }
+      if (info.launch_scheduled_utc) {
+        const btn = document.getElementById('btnStartFiat');
+        if (btn) {
+          btn.textContent = currentLang === 'de'
+            ? '🎁 LAUNCH20 (-20 %) reservieren + Gratis VIP-Key bis 03.01. (0 € heute)'
+            : '🎁 Reserve LAUNCH20 (-20%) + Get Free VIP Key until Jan 3 (€0 today)';
+        }
+      } else if (!info.fiat_enabled) {
         const btn = document.getElementById('btnStartFiat');
         const tab = document.getElementById('tabFiatBtn');
         if (tab) tab.textContent = currentLang === 'de' ? '💶 EUR (SEPA-Rechnung)' : '💶 EUR (SEPA Invoice)';
@@ -800,15 +839,23 @@
     } catch (_) {}
   })();
 
-  // Auto-claim key if redirected back from Polar.sh / Stripe (`?polar_checkout_id=...` or `?fiat_session_id=cs_...`)
+  // Auto-claim key if redirected back from Polar.sh / Stripe (`?polar_checkout_id=...` or `?fiat_session_id=cs_...`) or prefill from Jan 1 email link
   (function checkPostPaymentReturn() {
     const params = new URLSearchParams(window.location.search);
     const sid = (params.get('fiat_session_id') || params.get('session_id') || '').trim();
     const polarChk = (params.get('polar_checkout_id') || params.get('checkout_id') || '').trim();
     const ordId = (params.get('ls_order_id') || params.get('order_id') || '').trim();
     const urlEmail = (params.get('email') || '').trim();
+    const planParam = (params.get('plan') || '').trim();
     if (urlEmail && !document.getElementById('buyerEmail').value) {
       document.getElementById('buyerEmail').value = urlEmail;
+    }
+    if (planParam && ['pro_lifetime', 'pro_recovery', 'suite_bundle'].includes(planParam)) {
+      document.getElementById('planSelect').value = planParam;
+      updatePlanSummary();
+      if (!sid && !polarChk && !ordId) {
+        document.getElementById('checkoutModal').classList.add('open');
+      }
     }
     if (sid || polarChk || ordId) {
       document.getElementById('recoverOrderInput').value = polarChk || sid || ordId;

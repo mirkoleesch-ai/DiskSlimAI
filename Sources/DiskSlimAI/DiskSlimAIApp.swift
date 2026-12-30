@@ -2,12 +2,15 @@ import AppKit
 import SwiftUI
 
 @main
-struct DiskSlimAIApp: App {
-    @NSApplicationDelegateAdaptor(DiskSlimAppDelegate.self) private var appDelegate
-
-    var body: some Scene {
-        Settings {
-            EmptyView()
+enum DiskSlimMain {
+    static func main() {
+        MainActor.assumeIsolated {
+            let app = NSApplication.shared
+            let delegate = DiskSlimAppDelegate()
+            app.delegate = delegate
+            withExtendedLifetime(delegate) {
+                app.run()
+            }
         }
     }
 }
@@ -22,7 +25,9 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
     private var forceIconOnlyForNotch = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if !MAC_APP_STORE
         CopyProtectionGuard.engageRuntimeAntiDebuggerIfPackaged()
+        #endif
         NSApp.setActivationPolicy(.accessory)
 
         setupPopover()
@@ -140,7 +145,8 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
         let symbolName: String
         switch tone {
         case .optimal:
-            nsColor = .systemTeal
+            // Arctic Glacier Cyan (#0EA5E9) — clean, airy storage signature distinct from MacGuardian & DictateBar
+            nsColor = NSColor(calibratedRed: 0x0E / 255.0, green: 0xA5 / 255.0, blue: 0xE9 / 255.0, alpha: 1.0)
             symbolName = "internaldrive.fill"
         case .attention:
             nsColor = .systemOrange
@@ -216,8 +222,11 @@ final class DiskSlimAppDelegate: NSObject, NSApplicationDelegate {
                 .frame(minWidth: 820, idealWidth: 940, minHeight: 660, idealHeight: 720)
         )
         let win = NSWindow(contentViewController: hosting)
-        win.title = "DiskSlim AI v1.2 — Storage Cleaner, MacGuardian Co-Pilot & Data Recovery"
-        win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        win.title = "DiskSlim AI — Storage Cleaner, Drive Selector & Data Recovery"
+        win.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        win.titlebarAppearsTransparent = true
+        win.isOpaque = false
+        win.backgroundColor = .clear
         win.setContentSize(NSSize(width: 940, height: 720))
         win.center()
         win.isReleasedWhenClosed = false

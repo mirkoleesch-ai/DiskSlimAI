@@ -228,7 +228,7 @@ struct DiskSlimTestRunner {{
         check(trialLic.canCleanCategory(.aiModels) == false && trialLic.canCleanCategory(.devCaches) == false && trialLic.canCleanCategory(.duplicates) == false, "Restricted trial must lock AI Models, Dev/Xcode & Duplicates!")
 
         let execDir = mockHome.appendingPathComponent("exec_state", isDirectory: true)
-        let executor = SafeCleanupExecutor(customStorageDirectory: execDir)
+        let executor = SafeCleanupExecutor(customStorageDirectory: execDir, customTrashDirectory: mockTrash)
         let lockedAIItem = ReclaimableItem(
             id: "ai_lock", category: .aiModels, title: "Ollama Layer", subtitle: "",
             path: spotifyCache.path, sizeBytes: 10 * 1024 * 1024,
@@ -276,7 +276,94 @@ struct DiskSlimTestRunner {{
         check((try Data(contentsOf: URL(fileURLWithPath: recPDF))) == embeddedPDF, "Reconstructed PDF must match original embedded bytes 100%")
         check((try Data(contentsOf: URL(fileURLWithPath: recTXT))) == deletedDocPayload, "Rescued deleted Trash document must match original bytes 100%")
 
-        // 7. Complete 8-Language Localization Audit (EN, DE, JA, ES, FR, ZH-Hans, PT, KO)
+        // 7. Per-Project Xcode DerivedData (<Project-Hash>) Sub-Selection, Shared Ollama Layer Guard & Exact Trash Path Preview
+        let derivedRoot = mockHome.appendingPathComponent("Library/Developer/Xcode/DerivedData", isDirectory: true)
+        let staleProj = derivedRoot.appendingPathComponent("LegacyClientApp-aaaaaaaaaaaaaaaaaaaaaaaaaaaa", isDirectory: true)
+        let activeProj = derivedRoot.appendingPathComponent("ActiveTodayApp-bbbbbbbbbbbbbbbbbbbbbbbbbbbb", isDirectory: true)
+        let modCache = derivedRoot.appendingPathComponent("ModuleCache.noindex", isDirectory: true)
+        try fm.createDirectory(at: staleProj, withIntermediateDirectories: true)
+        try fm.createDirectory(at: activeProj, withIntermediateDirectories: true)
+        try fm.createDirectory(at: modCache, withIntermediateDirectories: true)
+
+        let oneMB = Data(repeating: 0x58, count: 1 * 1024 * 1024)
+        let staleArt = staleProj.appendingPathComponent("Build_Artifacts.bin")
+        let activeArt = activeProj.appendingPathComponent("Index_Live.bin")
+        let modArt = modCache.appendingPathComponent("SwiftModules.pcm")
+        try oneMB.write(to: staleArt)
+        try oneMB.write(to: activeArt)
+        try oneMB.write(to: modArt)
+
+        let infoPlistXML = \"\"\"
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict><key>WorkspacePath</key><string>\\(mockHome.path)/Projects/LegacyClientApp.xcodeproj</string></dict></plist>
+        \"\"\"
+        try infoPlistXML.data(using: .utf8)!.write(to: staleProj.appendingPathComponent("info.plist"))
+
+        // Backdate stale project & module cache by 9 days; leave activeProj modified right now (<18h)!
+        let nineDaysAgo = Date().addingTimeInterval(-9 * 86_400)
+        try fm.setAttributes([.modificationDate: nineDaysAgo], ofItemAtPath: staleArt.path)
+        try fm.setAttributes([.modificationDate: nineDaysAgo], ofItemAtPath: staleProj.appendingPathComponent("info.plist").path)
+        try fm.setAttributes([.modificationDate: nineDaysAgo], ofItemAtPath: staleProj.path)
+        try fm.setAttributes([.modificationDate: nineDaysAgo], ofItemAtPath: modArt.path)
+
+        let ddItemOpt = DiskScannerService.scanXcodeDerivedDataItem(homeDir: mockHome, minTotalBytes: 512 * 1024)
+        check(ddItemOpt != nil, "Xcode DerivedData item must be detected")
+        let ddItem = ddItemOpt!
+        check(ddItem.subItems.count == 3, "Must list 3 DerivedData sub-targets, got \\(ddItem.subItems.count)")
+        let staleSub = ddItem.subItems.first {{ $0.title == "LegacyClientApp" }}
+        let activeSub = ddItem.subItems.first {{ $0.title == "ActiveTodayApp" }}
+        let modSub = ddItem.subItems.first {{ $0.title.contains("ModuleCache") }}
+        check(staleSub?.isSelected == true && staleSub?.isActiveRecentBuild == false, "9-day-old Xcode project build must be pre-selected")
+        check(staleSub?.subtitle.contains("~/Projects/LegacyClientApp.xcodeproj") == true, "Must extract WorkspacePath from DerivedData info.plist")
+        check(modSub?.isSelected == true, "Shared ModuleCache.noindex must be pre-selected")
+        check(activeSub?.isActiveRecentBuild == true && activeSub?.isSelected == false, "Active (<18h) Xcode workspace build MUST stay unchecked by default so index stays warm!")
+
+        // Verify Ollama shared-layer reference counting (`refCount > 1` stays untouched; `refCount == 0` is orphaned)
+        let ollamaManDir = mockHome.appendingPathComponent(".ollama/models/manifests/registry.ollama.ai/library/llama3", isDirectory: true)
+        let ollamaBlobsDir = mockHome.appendingPathComponent(".ollama/models/blobs", isDirectory: true)
+        try fm.createDirectory(at: ollamaManDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: ollamaBlobsDir, withIntermediateDirectories: true)
+        let sixMB = Data(repeating: 0x33, count: 6 * 1024 * 1024)
+        let sharedBlob = ollamaBlobsDir.appendingPathComponent("sha256-sharedbase111111")
+        let exclABlob = ollamaBlobsDir.appendingPathComponent("sha256-exclusivea222222")
+        let orphanBlob = ollamaBlobsDir.appendingPathComponent("sha256-deadweight333333")
+        try sixMB.write(to: sharedBlob)
+        try sixMB.write(to: exclABlob)
+        try sixMB.write(to: orphanBlob)
+
+        let manA = #"{{"config":{{"digest":"sha256:exclusivea222222"}},"layers":[{{"digest":"sha256:sharedbase111111"}}]}}"#
+        let manB = #"{{"config":{{"digest":"sha256:sharedbase111111"}},"layers":[{{"digest":"sha256:sharedbase111111"}}]}}"#
+        try manA.data(using: .utf8)!.write(to: ollamaManDir.appendingPathComponent("8b-q4"))
+        try manB.data(using: .utf8)!.write(to: ollamaManDir.appendingPathComponent("8b-instruct"))
+
+        let aiScan = DiskScannerService.scanAIModelBloat(homeDir: mockHome, minOllamaManifestBytes: 1 * 1024 * 1024)
+        let orphanHits = aiScan.filter {{ $0.id.hasPrefix("ollama_orphan|") }}
+        check(orphanHits.count == 1 && norm(orphanHits[0].path) == norm(orphanBlob.path), "Only refCount==0 blob may be flagged as orphaned!")
+        var optInModelA = aiScan.first {{ $0.title.contains("8b-q4") }}!
+        check(optInModelA.isSelected == false, "Installed Ollama manifest must be Manual Opt-In (unselected)")
+        check(optInModelA.associatedPaths.count == 1 && norm(optInModelA.associatedPaths[0]) == norm(exclABlob.path), "Opt-in model removal must attach ONLY exclusive blobs and never shared layers!")
+
+        // Verify Exact Trash Preview Targets (full paths + associated exclusive blobs, active DerivedData excluded)
+        optInModelA.isSelected = true
+        let previewTargets = SafeCleanupExecutor.buildPreviewTargets(for: [ddItem, optInModelA], homeDirectory: mockHome.path)
+        check(previewTargets.count == 3, "Preview must list 2 selected DerivedData sub-targets + 1 opt-in Ollama manifest (excluding unchecked ActiveTodayApp)")
+        check(previewTargets.contains(where: {{ $0.displayPath == "~/Library/Developer/Xcode/DerivedData/LegacyClientApp-aaaaaaaaaaaaaaaaaaaaaaaaaaaa" }}), "Preview must expose exact ~/… DerivedData project path")
+        check(!previewTargets.contains(where: {{ $0.displayPath.contains("ActiveTodayApp") }}), "Unchecked active DerivedData target must NOT appear in Trash preview")
+        let ollamaPreview = previewTargets.first {{ $0.title.contains("8b-q4") }}!
+        check(ollamaPreview.associatedExclusivePaths == ["~/.ollama/models/blobs/sha256-exclusivea222222"], "Preview must expose associated exclusive Ollama blob path")
+
+        // Execute Pro cleanup on DerivedData item -> only selected sub-targets move to Trash, ActiveTodayApp & DerivedData root survive!
+        let ddTrashOutcome = await executor.moveSelectedItemsToTrash([ddItem], licenseState: proCleaner!, homeDirectory: mockHome.path)
+        check(ddTrashOutcome.ok == true && ddTrashOutcome.movedCount == 2, "Must move exactly the 2 selected DerivedData sub-targets to Trash")
+        check(!fm.fileExists(atPath: staleProj.path) && !fm.fileExists(atPath: modCache.path), "Selected DerivedData sub-targets must be moved out to Trash")
+        check(fm.fileExists(atPath: activeProj.path) && fm.fileExists(atPath: derivedRoot.path), "Unchecked ActiveTodayApp build & DerivedData root MUST remain untouched on disk!")
+
+        // 8. Complete 8-Language Localization Audit (EN, DE, JA, ES, FR, ZH-Hans, PT, KO) + Downloads-Folder Launch Hint Check
+        check(SuitePromoCoordinator.isRunningFromDownloadsOrTranslocation(bundlePath: "/Users/test/Downloads/DiskSlim AI.app", homePath: "/Users/test") == true, "Must detect launch from ~/Downloads")
+        check(SuitePromoCoordinator.isRunningFromDownloadsOrTranslocation(bundlePath: "/private/var/folders/ab/cd/T/AppTranslocation/99/d/DiskSlim AI.app", homePath: "/Users/test") == true, "Must detect Gatekeeper AppTranslocation launch")
+        check(SuitePromoCoordinator.isRunningFromDownloadsOrTranslocation(bundlePath: "/Applications/DiskSlim AI.app", homePath: "/Users/test") == false, "Must NOT warn when installed in /Applications")
+        check(SuitePromoCoordinator.isRunningFromDownloadsOrTranslocation(bundlePath: "/Users/test/Applications/DiskSlim AI.app", homePath: "/Users/test") == false, "Must NOT warn when installed in ~/Applications")
         check(AppLanguage.allCases.count == 8, "Must support all 8 consumer languages")
         check(AppLanguage.detectFromSystem(preferredLanguages: ["de-DE"]) == .de, "German locale")
         check(AppLanguage.detectFromSystem(preferredLanguages: ["ja-JP"]) == .ja, "Japanese locale")
@@ -308,6 +395,7 @@ struct DiskSlimTestRunner {{
             str(src / "Services" / "MacGuardianBridgeService.swift"),
             str(src / "Services" / "SmartSearchAndExternalDriveService.swift"),
             str(src / "Services" / "FileRecoveryService.swift"),
+            str(src / "Services" / "SuitePromoCoordinator.swift"),
         ]
         os.environ["TMPDIR"] = "/tmp"
         with tempfile.TemporaryDirectory(prefix="ds_v110_test_", dir="/tmp") as td:
@@ -325,18 +413,18 @@ struct DiskSlimTestRunner {{
 
     def test_packaged_app_bundle_and_codesign(self) -> None:
         app_dir = ROOT_DIR / "dist" / "DiskSlim AI.app"
-        zip_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.1-macOS-arm64.zip"
-        sha_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.1-macOS-arm64.zip.sha256"
+        zip_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.2-macOS-arm64.zip"
+        sha_path = ROOT_DIR / "dist" / "DiskSlim-AI-1.2.2-macOS-arm64.zip.sha256"
         self.assertTrue(app_dir.is_dir(), "dist/DiskSlim AI.app missing")
         self.assertTrue(zip_path.is_file(), "Release ZIP missing")
         self.assertTrue(sha_path.is_file(), "SHA256 missing")
 
         actual_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-        self.assertEqual(sha_path.read_text(encoding="utf-8").strip(), f"{actual_sha}  DiskSlim-AI-1.2.1-macOS-arm64.zip")
+        self.assertEqual(sha_path.read_text(encoding="utf-8").strip(), f"{actual_sha}  DiskSlim-AI-1.2.2-macOS-arm64.zip")
 
         with (app_dir / "Contents" / "Info.plist").open("rb") as fp:
             pl = plistlib.load(fp)
-        self.assertEqual(pl.get("CFBundleShortVersionString"), "1.2.1")
+        self.assertEqual(pl.get("CFBundleShortVersionString"), "1.2.2")
         self.assertEqual(len(pl.get("CFBundleLocalizations") or []), 8)
         for loc in ("en", "de", "ja", "es", "fr", "zh-Hans", "pt", "ko"):
             self.assertTrue((app_dir / "Contents" / "Resources" / f"{loc}.lproj" / "InfoPlist.strings").is_file())

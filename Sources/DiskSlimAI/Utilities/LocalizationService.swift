@@ -170,6 +170,10 @@ enum L10n {
         "deselect_all": [.en: "Clear Selection", .de: "Auswahl aufheben", .ja: "選択解除", .es: "Limpiar selección", .fr: "Tout désélectionner", .zhHans: "取消全选", .pt: "Limpar seleção", .ko: "선택 해제"],
         "reveal_finder": [.en: "Show in Finder", .de: "Im Finder zeigen", .ja: "Finderで表示", .es: "Mostrar en Finder", .fr: "Afficher dans le Finder", .zhHans: "在访达中显示", .pt: "Mostrar no Finder", .ko: "Finder에서 보기"],
         "selected_label": [.en: "Selected", .de: "Ausgewählt", .ja: "選択中", .es: "Seleccionado", .fr: "Sélectionné", .zhHans: "已选择", .pt: "Selecionado", .ko: "선택됨"],
+        "copy_paths": [.en: "Copy Paths", .de: "Pfade kopieren", .ja: "パスをコピー", .es: "Copiar rutas", .fr: "Copier les chemins", .zhHans: "复制完整路径", .pt: "Copiar caminhos", .ko: "경로 복사"],
+        "paths_copied": [.en: "✓ Paths Copied", .de: "✓ Pfade kopiert", .ja: "✓ コピー完了", .es: "✓ Rutas copiadas", .fr: "✓ Chemins copiés", .zhHans: "✓ 已复制路径", .pt: "✓ Caminhos copiados", .ko: "✓ 경로 복사됨"],
+        "keep_active_warm": [.en: "Keep Active (<18h) Warm", .de: "Aktive (<18h) schützen", .ja: "直近ビルド(<18h)を保護", .es: "Proteger activos (<18h)", .fr: "Garder actifs (<18h)", .zhHans: "保留活跃构建 (<18h)", .pt: "Manter ativos (<18h)", .ko: "최근 빌드(<18h) 보호"],
+        "active_warm_pill": [.en: "Active • Index Warm", .de: "Aktiv • Index warm", .ja: "使用中・保護", .es: "Activo • Índice", .fr: "Actif • Index", .zhHans: "活跃构建 • 已保护", .pt: "Ativo • Índice", .ko: "활성 빌드 • 보호됨"],
     ]
 
     static func tr(_ key: String, lang: AppLanguage) -> String {

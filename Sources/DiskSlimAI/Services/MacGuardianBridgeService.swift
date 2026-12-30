@@ -27,6 +27,7 @@ enum MacGuardianBridgeService {
         let candidatePaths: [String] = customCandidateAppPaths ?? [
             "/Applications/MacGuardian AI.app",
             home.appendingPathComponent("Applications/MacGuardian AI.app").path,
+            home.appendingPathComponent("Downloads/MacGuardian AI.app").path,
             home.appendingPathComponent("Desktop/MacGuardian AI.app").path,
             home.appendingPathComponent(".gemini/antigravity/scratch/MacGuardianAI/dist/MacGuardian AI.app").path,
         ]
@@ -43,6 +44,17 @@ enum MacGuardianBridgeService {
             break
         }
 
+        // LaunchServices fallback: finds MacGuardian AI anywhere on the Mac (custom folder, Downloads, external SSD)
+        if customCandidateAppPaths == nil && foundBundlePath == nil,
+           let wsURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: macGuardianBundleID),
+           fm.fileExists(atPath: wsURL.path) {
+            foundBundlePath = wsURL.path
+            let plistURL = wsURL.appendingPathComponent("Contents/Info.plist")
+            if let dict = NSDictionary(contentsOf: plistURL) as? [String: Any] {
+                installedVersion = dict["CFBundleShortVersionString"] as? String
+            }
+        }
+
         var isRunning = false
         if customCandidateAppPaths == nil {
             let runningApps = NSWorkspace.shared.runningApplications
@@ -55,6 +67,10 @@ enum MacGuardianBridgeService {
                let runApp = runningApps.first(where: { $0.bundleIdentifier == macGuardianBundleID || $0.executableURL?.lastPathComponent == "MacGuardianAI" }),
                let bURL = runApp.bundleURL {
                 foundBundlePath = bURL.path
+                let plistURL = bURL.appendingPathComponent("Contents/Info.plist")
+                if let dict = NSDictionary(contentsOf: plistURL) as? [String: Any] {
+                    installedVersion = dict["CFBundleShortVersionString"] as? String
+                }
             }
         }
 
@@ -96,7 +112,7 @@ enum MacGuardianBridgeService {
             DistributedNotificationCenter.default().postNotificationName(
                 Notification.Name("com.mirkoleesch.macsuite.diskslim.coop_ping"),
                 object: "com.diskslim.ai",
-                userInfo: ["diskslim_version": "1.1.0"],
+                userInfo: ["diskslim_version": "1.2.2"],
                 deliverImmediately: false
             )
         }
@@ -118,6 +134,10 @@ enum MacGuardianBridgeService {
             let config = NSWorkspace.OpenConfiguration()
             config.activates = true
             NSWorkspace.shared.openApplication(at: appURL, configuration: config, completionHandler: nil)
+        } else if let wsURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: macGuardianBundleID) {
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            NSWorkspace.shared.openApplication(at: wsURL, configuration: config, completionHandler: nil)
         } else {
             openMacGuardianDownload()
         }

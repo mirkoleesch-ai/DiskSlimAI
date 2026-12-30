@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import SwiftUI
 
@@ -45,10 +46,20 @@ final class DiskSlimViewModel: ObservableObject {
     @Published var hasFullDiskAccess: Bool = false
     @Published var paywallReasonOverride: String? = nil
 
-    // Intelligent Search State
+    // Intelligent Search & Interactive Space Lens State
     @Published var smartSearchQuery: String = ""
     @Published var smartSearchResults: [SmartSearchResultItem] = []
     @Published var isSearching: Bool = false
+    @Published var showSpaceLensInSearchTab: Bool = false
+    @Published var spaceLensPath: String = FileManager.default.homeDirectoryForCurrentUser.path
+    @Published var spaceLensNodes: [SpaceLensNode] = []
+    @Published var isScanningSpaceLens: Bool = false
+
+    // Unified Drive Selection for Bereinigung (`Cleaner`) & Datenrettung (`Recovery`)
+    @Published var selectedCleanerDrivePath: String = SelectableDriveInfo.internalBootID
+    @Published var cleanerExternalReport: ExternalDriveScanReport? = nil
+    @Published var isScanningCleanerDrive: Bool = false
+    @Published var selectedRecoveryDrivePath: String = SelectableDriveInfo.allDrivesID
 
     // External Drive Security + Cleanup State
     @Published var externalVolumes: [ExternalVolumeInfo] = []
@@ -65,6 +76,8 @@ final class DiskSlimViewModel: ObservableObject {
 
     // Sheets & Banners
     @Published var showTrashConfirmation: Bool = false
+    @Published var expandedCleanerItemIDs: Set<String> = []
+    @Published var copiedPreviewPathsToast: Bool = false
     @Published var showProPaywallSheet: Bool = false
     @Published var showRecoveryAddonPaywallSheet: Bool = false
     @Published var statusBanner: String? = nil
@@ -87,9 +100,77 @@ final class DiskSlimViewModel: ObservableObject {
     private let executor = SafeCleanupExecutor()
     private var volumeTimer: Timer?
     private var didBootstrap = false
+    private var storeKitCancellable: AnyCancellable?
+    @Published var sandboxGrantedHomeURL: URL? = nil
 
     var lang: AppLanguage {
         languagePreference.resolved()
+    }
+
+    var isCleanerOnExternalDrive: Bool {
+        selectedCleanerDrivePath != SelectableDriveInfo.internalBootID
+    }
+
+    var availableCleanerDrives: [SelectableDriveInfo] {
+        var list: [SelectableDriveInfo] = [
+            SelectableDriveInfo(
+                id: SelectableDriveInfo.internalBootID,
+                name: volumeOverview.volumeName,
+                path: "/",
+                isInternalBoot: true,
+                isAllDrivesAggregate: false,
+                totalBytes: volumeOverview.totalBytes,
+                availableBytes: volumeOverview.availableBytes,
+                fileSystemType: "APFS (Intern)"
+            )
+        ]
+        for ext in externalVolumes {
+            list.append(
+                SelectableDriveInfo(
+                    id: ext.path,
+                    name: ext.name,
+                    path: ext.path,
+                    isInternalBoot: false,
+                    isAllDrivesAggregate: false,
+                    totalBytes: ext.totalBytes,
+                    availableBytes: ext.availableBytes,
+                    fileSystemType: ext.fileSystemType
+                )
+            )
+        }
+        return list
+    }
+
+    var availableRecoveryDrives: [SelectableDriveInfo] {
+        let cleanerList = availableCleanerDrives
+        let totalCap = cleanerList.reduce(Int64(0)) { $0 + $1.totalBytes }
+        let availCap = cleanerList.reduce(Int64(0)) { $0 + $1.availableBytes }
+        let allOption = SelectableDriveInfo(
+            id: SelectableDriveInfo.allDrivesID,
+            name: lang == .de ? "Alle Festplatten (\(cleanerList.count))" : "All Drives (\(cleanerList.count))",
+            path: SelectableDriveInfo.allDrivesID,
+            isInternalBoot: false,
+            isAllDrivesAggregate: true,
+            totalBytes: totalCap,
+            availableBytes: availCap,
+            fileSystemType: lang == .de ? "Mac + Externe" : "Mac + External"
+        )
+        return [allOption] + cleanerList
+    }
+
+    var activeSelectedCleanerDrive: SelectableDriveInfo {
+        availableCleanerDrives.first(where: { $0.id == selectedCleanerDrivePath }) ?? availableCleanerDrives[0]
+    }
+
+    var activeSelectedRecoveryDrive: SelectableDriveInfo {
+        availableRecoveryDrives.first(where: { $0.id == selectedRecoveryDrivePath }) ?? availableRecoveryDrives[0]
+    }
+
+    var activeCleanerItems: [ReclaimableItem] {
+        if isCleanerOnExternalDrive {
+            return cleanerExternalReport?.reclaimableItems ?? []
+        }
+        return items
     }
 
     var totalReclaimableBytes: Int64 {
@@ -97,16 +178,22 @@ final class DiskSlimViewModel: ObservableObject {
     }
 
     var selectedBytes: Int64 {
-        items.filter(\.isSelected).reduce(0) { $0 + $1.sizeBytes }
+        activeCleanerItems.reduce(0) { $0 + $1.effectiveSelectedBytes }
     }
 
     var selectedCount: Int {
-        items.filter(\.isSelected).count
+        activeCleanerItems.reduce(0) { $0 + $1.effectiveSelectedTargetCount }
+    }
+
+    var previewTrashTargets: [TrashPreviewTarget] {
+        let homePath = (sandboxGrantedHomeURL ?? FileManager.default.homeDirectoryForCurrentUser).path
+        return SafeCleanupExecutor.buildPreviewTargets(for: activeCleanerItems, homeDirectory: homePath)
     }
 
     var filteredCleanerItems: [ReclaimableItem] {
-        guard let cat = selectedCleanerCategoryFilter else { return items }
-        return items.filter { $0.category == cat }
+        let pool = activeCleanerItems
+        guard let cat = selectedCleanerCategoryFilter else { return pool }
+        return pool.filter { $0.category == cat }
     }
 
     var selectedRecoverableCount: Int {
@@ -145,15 +232,29 @@ final class DiskSlimViewModel: ObservableObject {
     func startTopBarMonitoring() {
         guard !didBootstrap else { return }
         didBootstrap = true
+        restoreSandboxBookmarkIfAvailable()
         refreshMacGuardianCoop()
         refreshFullDiskAccessStatus()
         refreshExternalVolumes()
         notifyTopBar()
 
+        #if MAC_APP_STORE
+        storeKitCancellable = DiskSlimStoreKitManager.shared.$activeProductIDs
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncMASStoreKitLicense()
+            }
+        #endif
+
         Task {
             let loaded = await executor.loadHistory()
             self.history = loaded
+            #if MAC_APP_STORE
+            await DiskSlimStoreKitManager.shared.refreshEntitlementsAndProducts()
+            self.syncMASStoreKitLicense()
+            #else
             self.licenseState = LicenseService.currentState(freeBytesUsed: loaded.freeTierBytesUsed)
+            #endif
             await runDeepScan()
         }
 
@@ -173,8 +274,40 @@ final class DiskSlimViewModel: ObservableObject {
         self.macGuardianStatus = MacGuardianBridgeService.detectStatus()
     }
 
+    func syncMASStoreKitLicense() {
+        if DiskSlimStoreKitManager.shared.isProUnlocked {
+            self.licenseState = DiskSlimLicenseState(
+                plan: .macSuiteBundle,
+                trialDaysRemaining: 0,
+                licensedEmail: "Apple ID",
+                licenseKeyMasked: DiskSlimStoreKitManager.shared.activePlanBadge,
+                freeBytesUsed: history.freeTierBytesUsed,
+                validationMessage: "DiskSlim AI Universal Pro (\(DiskSlimStoreKitManager.shared.activePlanBadge)) über den Apple App Store aktiv (Mac, iPhone & iPad)."
+            )
+        } else {
+            self.licenseState = LicenseService.currentState(freeBytesUsed: history.freeTierBytesUsed)
+        }
+    }
+
+    func restoreSandboxBookmarkIfAvailable() {
+        #if MAC_APP_STORE
+        if let bm = UserDefaults.standard.data(forKey: "ds_mas_home_bookmark") {
+            var stale = false
+            if let url = try? URL(resolvingBookmarkData: bm, options: [.withSecurityScope], relativeTo: nil, bookmarkDataIsStale: &stale) {
+                if url.startAccessingSecurityScopedResource() {
+                    self.sandboxGrantedHomeURL = url
+                    self.hasFullDiskAccess = true
+                }
+            }
+        }
+        #endif
+    }
+
     /// Probes macOS TCC protected directories (`~/Library/Safari` & `~/.Trash`) to check Full Disk Access.
     func refreshFullDiskAccessStatus() {
+        #if MAC_APP_STORE
+        self.hasFullDiskAccess = (sandboxGrantedHomeURL != nil)
+        #else
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
         let safariDir = home.appendingPathComponent("Library/Safari")
@@ -182,12 +315,34 @@ final class DiskSlimViewModel: ObservableObject {
         let canReadSafari = (try? fm.contentsOfDirectory(atPath: safariDir.path)) != nil
         let canReadTrash = (try? fm.contentsOfDirectory(atPath: trashDir.path)) != nil
         self.hasFullDiskAccess = canReadSafari || canReadTrash
+        #endif
     }
 
     func openFullDiskAccessSettings() {
+        #if MAC_APP_STORE
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: "/Users")
+        panel.message = lang == .de
+            ? "Wähle deinen Benutzerordner (oder eine Festplatte) aus, um DiskSlim AI den sicheren Scan-Zugriff zu erlauben."
+            : "Select your Home folder (or drive) to grant DiskSlim AI safe scan access."
+        panel.prompt = lang == .de ? "Ordner freigeben" : "Grant Folder Access"
+        if panel.runModal() == .OK, let url = panel.url {
+            if let bm = try? url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) {
+                UserDefaults.standard.set(bm, forKey: "ds_mas_home_bookmark")
+            }
+            _ = url.startAccessingSecurityScopedResource()
+            self.sandboxGrantedHomeURL = url
+            self.hasFullDiskAccess = true
+            Task { await runDeepScan() }
+        }
+        #else
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
             NSWorkspace.shared.open(url)
         }
+        #endif
     }
 
     func handleMacGuardianAction() {
@@ -249,7 +404,8 @@ final class DiskSlimViewModel: ObservableObject {
         volumeOverview = DiskScannerService.readBootVolumeOverview()
         notifyTopBar()
 
-        let scanned = await DiskScannerService.performFullScan()
+        let scanHome = sandboxGrantedHomeURL ?? FileManager.default.homeDirectoryForCurrentUser
+        let scanned = await DiskScannerService.performFullScan(homeDir: scanHome)
         // In Restricted 5-Day Free Trial, only pre-select categories permitted in Trial (`everydayMac` & `cookiesAndBrowser` safe caches)
         let adjusted = scanned.map { item -> ReclaimableItem in
             if !self.licenseState.isPaidPro && !self.licenseState.canCleanCategory(item.category) {
@@ -270,29 +426,189 @@ final class DiskSlimViewModel: ObservableObject {
         }
     }
 
+    func selectCleanerDrive(_ driveID: String) {
+        selectedCleanerDrivePath = driveID
+        if driveID == SelectableDriveInfo.internalBootID {
+            if items.isEmpty && !isScanning {
+                Task { await runDeepScan() }
+            }
+        } else {
+            selectedExternalVolumePath = driveID
+            Task { await scanCleanerSelectedDrive() }
+        }
+    }
+
+    func chooseCustomDriveForCleaner() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: "/Volumes")
+        panel.prompt = lang == .de ? "Festplatte / Ordner wählen" : "Select Drive / Folder"
+        if panel.runModal() == .OK, let url = panel.url {
+            let stdPath = url.standardizedFileURL.path
+            if stdPath == "/" {
+                selectCleanerDrive(SelectableDriveInfo.internalBootID)
+                return
+            }
+            let vals = try? url.resourceValues(forKeys: [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeLocalizedFormatDescriptionKey])
+            let customVol = ExternalVolumeInfo(
+                name: url.lastPathComponent.isEmpty ? (vals?.volumeName ?? "Drive") : url.lastPathComponent,
+                path: stdPath,
+                totalBytes: Int64(vals?.volumeTotalCapacity ?? 0),
+                availableBytes: Int64(vals?.volumeAvailableCapacity ?? 0),
+                fileSystemType: vals?.volumeLocalizedFormatDescription ?? "Volume / Ordner"
+            )
+            if !externalVolumes.contains(where: { $0.path == customVol.path }) {
+                externalVolumes.append(customVol)
+            }
+            selectCleanerDrive(customVol.path)
+        }
+    }
+
+    func scanCleanerSelectedDrive() async {
+        guard isCleanerOnExternalDrive else {
+            await runDeepScan()
+            return
+        }
+        refreshMacGuardianCoop()
+        guard let vol = externalVolumes.first(where: { $0.path == selectedCleanerDrivePath }) else { return }
+        isScanningCleanerDrive = true
+        let coop = macGuardianStatus
+        let report = await Task.detached(priority: .userInitiated) {
+            ExternalDriveService.performGuardedExternalDriveCheck(volume: vol, coopStatus: coop)
+        }.value
+        self.cleanerExternalReport = report
+        if selectedExternalVolumePath == vol.path {
+            self.externalReport = report
+        }
+        isScanningCleanerDrive = false
+    }
+
     // MARK: - Cleaner Selection & Safe Trash Execution
 
+    func isItemExpanded(_ itemID: String) -> Bool {
+        expandedCleanerItemIDs.contains(itemID)
+    }
+
+    func toggleExpandItem(_ itemID: String) {
+        if expandedCleanerItemIDs.contains(itemID) {
+            expandedCleanerItemIDs.remove(itemID)
+        } else {
+            expandedCleanerItemIDs.insert(itemID)
+        }
+    }
+
     func toggleItem(_ itemID: String) {
+        if isCleanerOnExternalDrive {
+            guard var rep = cleanerExternalReport,
+                  let idx = rep.reclaimableItems.firstIndex(where: { $0.id == itemID }) else { return }
+            rep.reclaimableItems[idx].isSelected.toggle()
+            cleanerExternalReport = rep
+            if externalReport?.volume.path == rep.volume.path {
+                externalReport = rep
+            }
+            return
+        }
         guard let idx = items.firstIndex(where: { $0.id == itemID }) else { return }
-        items[idx].isSelected.toggle()
+        if items[idx].hasSubItems {
+            let turnOn = items[idx].effectiveSelectedTargetCount == 0
+            for sIdx in items[idx].subItems.indices {
+                items[idx].subItems[sIdx].isSelected = turnOn
+            }
+            items[idx].isSelected = turnOn
+        } else {
+            items[idx].isSelected.toggle()
+        }
+    }
+
+    func toggleSubItem(parentID: String, subItemID: String) {
+        guard !isCleanerOnExternalDrive,
+              let pIdx = items.firstIndex(where: { $0.id == parentID }),
+              let sIdx = items[pIdx].subItems.firstIndex(where: { $0.id == subItemID }) else { return }
+        items[pIdx].subItems[sIdx].isSelected.toggle()
+        items[pIdx].isSelected = items[pIdx].subItems.contains(where: \.isSelected)
+    }
+
+    func applySubItemPreset(parentID: String, onlyStaleKeepRecentWarm: Bool, selectAll: Bool) {
+        guard !isCleanerOnExternalDrive,
+              let pIdx = items.firstIndex(where: { $0.id == parentID }),
+              items[pIdx].hasSubItems else { return }
+        for sIdx in items[pIdx].subItems.indices {
+            if onlyStaleKeepRecentWarm {
+                items[pIdx].subItems[sIdx].isSelected = !items[pIdx].subItems[sIdx].isActiveRecentBuild
+            } else {
+                items[pIdx].subItems[sIdx].isSelected = selectAll
+            }
+        }
+        items[pIdx].isSelected = items[pIdx].subItems.contains(where: \.isSelected)
+    }
+
+    func copyTrashPreviewPathsToClipboard() {
+        let lines = previewTrashTargets.flatMap { target -> [String] in
+            var arr = ["\(target.rawPath)  (\(target.formattedSize))"]
+            for assoc in target.associatedExclusivePaths {
+                arr.append("  + \(assoc)")
+            }
+            return arr
+        }
+        guard !lines.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
+        copiedPreviewPathsToast = true
+        Task {
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            self.copiedPreviewPathsToast = false
+        }
     }
 
     func selectRecommended(in category: CleanupCategory?) {
+        if isCleanerOnExternalDrive {
+            guard var rep = cleanerExternalReport else { return }
+            for idx in rep.reclaimableItems.indices {
+                if let category, rep.reclaimableItems[idx].category != category { continue }
+                rep.reclaimableItems[idx].isSelected = (rep.reclaimableItems[idx].safety == .safeCache || rep.reclaimableItems[idx].category == .duplicates)
+            }
+            cleanerExternalReport = rep
+            return
+        }
         for idx in items.indices {
             if let category, items[idx].category != category { continue }
             if !licenseState.isPaidPro && !licenseState.canCleanCategory(items[idx].category) {
                 items[idx].isSelected = false
+                for sIdx in items[idx].subItems.indices {
+                    items[idx].subItems[sIdx].isSelected = false
+                }
                 continue
             }
-            // Login cookies (`.manualOptIn`) are NEVER auto-selected by "Select Recommended"!
-            items[idx].isSelected = (items[idx].safety == .safeCache || items[idx].category == .duplicates)
+            if items[idx].hasSubItems {
+                for sIdx in items[idx].subItems.indices {
+                    items[idx].subItems[sIdx].isSelected = !items[idx].subItems[sIdx].isActiveRecentBuild
+                }
+                items[idx].isSelected = items[idx].subItems.contains(where: \.isSelected)
+            } else {
+                // Login cookies (`.manualOptIn`) are NEVER auto-selected by "Select Recommended"!
+                items[idx].isSelected = (items[idx].safety == .safeCache || items[idx].category == .duplicates)
+            }
         }
     }
 
     func clearSelection(in category: CleanupCategory?) {
+        if isCleanerOnExternalDrive {
+            guard var rep = cleanerExternalReport else { return }
+            for idx in rep.reclaimableItems.indices {
+                if let category, rep.reclaimableItems[idx].category != category { continue }
+                rep.reclaimableItems[idx].isSelected = false
+            }
+            cleanerExternalReport = rep
+            return
+        }
         for idx in items.indices {
             if let category, items[idx].category != category { continue }
             items[idx].isSelected = false
+            for sIdx in items[idx].subItems.indices {
+                items[idx].subItems[sIdx].isSelected = false
+            }
         }
     }
 
@@ -300,7 +616,18 @@ final class DiskSlimViewModel: ObservableObject {
         var budget = licenseState.freeBytesRemaining
         for idx in items.indices {
             let allowedInTrial = licenseState.canCleanCategory(items[idx].category)
-            if allowedInTrial && items[idx].safety != .manualOptIn && items[idx].sizeBytes <= budget && items[idx].sizeBytes > 0 {
+            if items[idx].hasSubItems {
+                for sIdx in items[idx].subItems.indices {
+                    let subSz = items[idx].subItems[sIdx].sizeBytes
+                    if allowedInTrial && !items[idx].subItems[sIdx].isActiveRecentBuild && subSz <= budget && subSz > 0 {
+                        items[idx].subItems[sIdx].isSelected = true
+                        budget -= subSz
+                    } else {
+                        items[idx].subItems[sIdx].isSelected = false
+                    }
+                }
+                items[idx].isSelected = items[idx].subItems.contains(where: \.isSelected)
+            } else if allowedInTrial && items[idx].safety != .manualOptIn && items[idx].sizeBytes <= budget && items[idx].sizeBytes > 0 {
                 items[idx].isSelected = true
                 budget -= items[idx].sizeBytes
             } else {
@@ -311,6 +638,13 @@ final class DiskSlimViewModel: ObservableObject {
 
     func requestMoveSelectedToTrash() {
         guard selectedCount > 0 else { return }
+        if isCleanerOnExternalDrive && !licenseState.isPaidPro {
+            paywallReasonOverride = lang == .de
+                ? "Die MacGuardian-Sicherheitsprüfung für externe Festplatten ist kostenlos. Die 1-Klick-Bereinigung externer Laufwerke erfordert DiskSlim AI Pro (19 €)."
+                : "External drive threat screening is free. Cleaning external drives requires DiskSlim AI Pro (€19)."
+            showProPaywallSheet = true
+            return
+        }
         if !licenseState.isPaidPro {
             if licenseState.isTrialExpired {
                 paywallReasonOverride = lang == .de
@@ -319,7 +653,7 @@ final class DiskSlimViewModel: ObservableObject {
                 showProPaywallSheet = true
                 return
             }
-            let hasLockedCat = items.contains { $0.isSelected && !licenseState.canCleanCategory($0.category) }
+            let hasLockedCat = items.contains { $0.effectiveSelectedTargetCount > 0 && !licenseState.canCleanCategory($0.category) }
             if hasLockedCat {
                 paywallReasonOverride = lang == .de
                     ? "Im kostenlosen 5-Tage-Trial sind Alltags- & Browser-Caches (bis 2,0 GB) freigeschaltet. KI-Modelle (Ollama/HF), Xcode/Dev-Caches & SHA-256-Duplikate erfordern DiskSlim AI Pro (19 €)."
@@ -333,16 +667,19 @@ final class DiskSlimViewModel: ObservableObject {
                 return
             }
         }
+        copiedPreviewPathsToast = false
         showTrashConfirmation = true
     }
 
     func confirmMoveSelectedToTrash() async {
         showTrashConfirmation = false
         isCleaning = true
-        let snapshot = items
+        let onExternal = isCleanerOnExternalDrive
+        let snapshot = activeCleanerItems
         let outcome = await executor.moveSelectedItemsToTrash(
             snapshot,
-            licenseState: licenseState
+            licenseState: licenseState,
+            isExternalDriveCleanup: onExternal
         )
         isCleaning = false
 
@@ -355,11 +692,16 @@ final class DiskSlimViewModel: ObservableObject {
         self.licenseState = LicenseService.currentState(freeBytesUsed: outcome.updatedHistory.freeTierBytesUsed)
 
         let freedStr = formattedBytes(outcome.bytesReclaimed)
+        let driveLabel = activeSelectedCleanerDrive.name
         statusBanner = lang == .de
-            ? "✓ \(outcome.movedCount) Elemente (\(freedStr)) sicher in den macOS-Papierkorb verschoben."
-            : "✓ Moved \(outcome.movedCount) item(s) (\(freedStr)) safely to macOS Trash."
+            ? "✓ \(outcome.movedCount) Elemente (\(freedStr)) auf '\(driveLabel)' sicher in den Papierkorb verschoben."
+            : "✓ Moved \(outcome.movedCount) item(s) (\(freedStr)) on '\(driveLabel)' safely to macOS Trash."
 
-        await runDeepScan()
+        if onExternal {
+            await scanCleanerSelectedDrive()
+        } else {
+            await runDeepScan()
+        }
     }
 
     // MARK: - Intelligent Search (`SmartSearchEngine`)
@@ -431,9 +773,23 @@ final class DiskSlimViewModel: ObservableObject {
 
     func refreshExternalVolumes() {
         let mounted = ExternalDriveService.listMountedExternalVolumes()
-        self.externalVolumes = mounted
-        if selectedExternalVolumePath == nil, let first = mounted.first {
+        var merged = mounted
+        for existing in externalVolumes where !merged.contains(where: { $0.path == existing.path }) {
+            if FileManager.default.fileExists(atPath: existing.path) {
+                merged.append(existing)
+            }
+        }
+        self.externalVolumes = merged
+        if selectedExternalVolumePath == nil, let first = merged.first {
             selectedExternalVolumePath = first.path
+        }
+        if isCleanerOnExternalDrive && !merged.contains(where: { $0.path == selectedCleanerDrivePath }) {
+            selectedCleanerDrivePath = SelectableDriveInfo.internalBootID
+        }
+        if selectedRecoveryDrivePath != SelectableDriveInfo.allDrivesID &&
+           selectedRecoveryDrivePath != SelectableDriveInfo.internalBootID &&
+           !merged.contains(where: { $0.path == selectedRecoveryDrivePath }) {
+            selectedRecoveryDrivePath = SelectableDriveInfo.allDrivesID
         }
     }
 
@@ -528,16 +884,66 @@ final class DiskSlimViewModel: ObservableObject {
 
     // MARK: - Paid-Surcharge Data Recovery & Binary Reconstruction (`+15 €` `DSREC-…`)
 
+    func selectRecoveryDrive(_ driveID: String) {
+        selectedRecoveryDrivePath = driveID
+        Task { await runRecoveryPreviewScan() }
+    }
+
+    func chooseCustomDriveForRecovery() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: "/Volumes")
+        panel.prompt = lang == .de ? "Festplatte / Ordner für Rettung wählen" : "Select Drive / Folder for Recovery"
+        if panel.runModal() == .OK, let url = panel.url {
+            let stdPath = url.standardizedFileURL.path
+            if stdPath == "/" {
+                selectRecoveryDrive(SelectableDriveInfo.internalBootID)
+                return
+            }
+            let vals = try? url.resourceValues(forKeys: [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeLocalizedFormatDescriptionKey])
+            let customVol = ExternalVolumeInfo(
+                name: url.lastPathComponent.isEmpty ? (vals?.volumeName ?? "Drive") : url.lastPathComponent,
+                path: stdPath,
+                totalBytes: Int64(vals?.volumeTotalCapacity ?? 0),
+                availableBytes: Int64(vals?.volumeAvailableCapacity ?? 0),
+                fileSystemType: vals?.volumeLocalizedFormatDescription ?? "Volume / Ordner"
+            )
+            if !externalVolumes.contains(where: { $0.path == customVol.path }) {
+                externalVolumes.append(customVol)
+            }
+            selectRecoveryDrive(customVol.path)
+        }
+    }
+
+    func driveBadgeForSourcePath(_ sourcePath: String) -> String {
+        for ext in externalVolumes where sourcePath.hasPrefix(ext.path) {
+            return "💽 \(ext.name)"
+        }
+        return "🖥 \(volumeOverview.volumeName)"
+    }
+
     func runRecoveryPreviewScan() async {
         guard !isScanningRecovery else { return }
         isScanningRecovery = true
+        refreshExternalVolumes()
         let extURLs = externalVolumes.map { URL(fileURLWithPath: $0.path, isDirectory: true) }
         let containers = customCarveFiles
+        let scope: RecoveryDriveScope
+        if selectedRecoveryDrivePath == SelectableDriveInfo.allDrivesID {
+            scope = .allDrives
+        } else if selectedRecoveryDrivePath == SelectableDriveInfo.internalBootID {
+            scope = .internalBootOnly
+        } else {
+            scope = .specificVolume(URL(fileURLWithPath: selectedRecoveryDrivePath, isDirectory: true))
+        }
 
         let found = await Task.detached(priority: .userInitiated) {
             FileRecoveryService.scanRecoverableFiles(
                 externalVolumeURLs: extURLs,
-                corruptedContainerURLs: containers
+                corruptedContainerURLs: containers,
+                driveScope: scope
             )
         }.value
 
@@ -619,6 +1025,78 @@ final class DiskSlimViewModel: ObservableObject {
     func revealInFinder(_ path: String) {
         let url = URL(fileURLWithPath: path)
         NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    /// Instant macOS QuickLook preview (`qlmanage -p`) so users can visually inspect any duplicate, large file, or deleted Trash file before trashing/recovering!
+    func quickPreviewFile(_ path: String) {
+        guard FileManager.default.fileExists(atPath: path) else {
+            statusBanner = lang == .de ? "⚠️ Vorschau nicht verfügbar (Datei existiert nicht mehr)." : "⚠️ Preview unavailable (file no longer exists)."
+            return
+        }
+        Task.detached(priority: .userInitiated) {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/qlmanage")
+            p.arguments = ["-p", path]
+            p.standardOutput = Pipe()
+            p.standardError = Pipe()
+            try? p.run()
+        }
+    }
+
+    // MARK: - Interactive Visual Space Lens (DaisyDisk-Style Folder Size Drill-Down)
+
+    func loadSpaceLens(at targetPath: String) async {
+        guard !isScanningSpaceLens else { return }
+        isScanningSpaceLens = true
+        spaceLensPath = targetPath
+        let url = URL(fileURLWithPath: targetPath, isDirectory: true)
+        let scanned = await Task.detached(priority: .userInitiated) {
+            DiskScannerService.scanSpaceLensChildren(at: url)
+        }.value
+        spaceLensNodes = scanned
+        isScanningSpaceLens = false
+    }
+
+    func navigateSpaceLensUp() {
+        let current = URL(fileURLWithPath: spaceLensPath).standardizedFileURL
+        let parent = current.deletingLastPathComponent()
+        guard parent.path != current.path, !parent.path.isEmpty else { return }
+        Task { await loadSpaceLens(at: parent.path) }
+    }
+
+    func trashSpaceLensNode(_ node: SpaceLensNode) async {
+        if !licenseState.isPaidPro {
+            paywallReasonOverride = lang == .de
+                ? "Direktes Bereinigen aus der visuellen Space Lens ist in DiskSlim AI Pro (19 € Einmalkauf) enthalten."
+                : "Direct cleanup from Visual Space Lens requires DiskSlim AI Pro (€19)."
+            showProPaywallSheet = true
+            return
+        }
+        let item = ReclaimableItem(
+            id: "spacelens|\(node.path)",
+            category: .everydayMac,
+            title: node.name,
+            subtitle: "Space Lens • \(node.path)",
+            path: node.path,
+            sizeBytes: node.sizeBytes,
+            lastAccessedDate: Date(),
+            daysSinceAccess: 0,
+            safety: .manualOptIn,
+            isSelected: true,
+            duplicateGroupHash: nil
+        )
+        let outcome = await executor.moveSelectedItemsToTrash([item], licenseState: licenseState)
+        if outcome.movedCount > 0 {
+            self.history = outcome.updatedHistory
+            self.licenseState = LicenseService.currentState(freeBytesUsed: outcome.updatedHistory.freeTierBytesUsed)
+            spaceLensNodes.removeAll { $0.path == node.path }
+            statusBanner = lang == .de
+                ? "✓ '\(node.name)' (\(node.formattedSize)) sicher in den Papierkorb verschoben."
+                : "✓ Moved '\(node.name)' (\(node.formattedSize)) safely to macOS Trash."
+            notifyTopBar()
+        } else if let skip = outcome.skippedReasons.first {
+            statusBanner = "⚠️ \(skip)"
+        }
     }
 
     func openProCheckout() {

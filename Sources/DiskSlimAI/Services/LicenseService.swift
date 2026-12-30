@@ -24,6 +24,20 @@ enum LicenseService {
     }
 
     static func currentState(freeBytesUsed: Int64) -> DiskSlimLicenseState {
+        #if MAC_APP_STORE
+        let remStr = ByteCountFormatter.string(
+            fromByteCount: max(0, DiskSlimLicenseState.freeQuotaBytes - freeBytesUsed),
+            countStyle: .file
+        )
+        return DiskSlimLicenseState(
+            plan: .restrictedTrial,
+            trialDaysRemaining: 5,
+            licensedEmail: nil,
+            licenseKeyMasked: nil,
+            freeBytesUsed: freeBytesUsed,
+            validationMessage: "Free Basis-Kontingent (\(remStr) von 2,0 GB frei). Schalte DiskSlim AI Universal Pro für Mac, iPhone & iPad im App Store frei."
+        )
+        #else
         guard CopyProtectionGuard.verifyRuntimeBundleIntegrity(expectedBundleID: productID) else {
             return DiskSlimLicenseState(
                 plan: .trialExpired,
@@ -64,6 +78,7 @@ enum LicenseService {
                 validationMessage: "5-Day Free Trial ended (Read-Only Scanner active). Unlock unlimited Pro Cleaner (€19) or Pro+ Data Recovery (€34) — no subscription."
             )
         }
+        #endif
     }
 
     private static func computeRemainingTrialDays() -> Int {

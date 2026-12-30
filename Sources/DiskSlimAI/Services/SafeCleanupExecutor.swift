@@ -21,10 +21,15 @@ struct CleanupExecutionOutcome: Sendable {
 actor SafeCleanupExecutor {
 
     private let historyURL: URL
+    private let customTrashDirectory: URL?
     private let enforceHardwareQuotaAnchor: Bool
 
-    init(customStorageDirectory: URL? = nil) {
+    init(customStorageDirectory: URL? = nil, customTrashDirectory: URL? = nil) {
         let fm = FileManager.default
+        self.customTrashDirectory = customTrashDirectory
+        if let customTrashDirectory {
+            try? fm.createDirectory(at: customTrashDirectory, withIntermediateDirectories: true)
+        }
         if let customStorageDirectory {
             try? fm.createDirectory(at: customStorageDirectory, withIntermediateDirectories: true)
             self.historyURL = customStorageDirectory.appendingPathComponent("cleanup_history.json")
@@ -152,6 +157,72 @@ actor SafeCleanupExecutor {
         return true
     }
 
+    /// Abbreviates user home prefix as `~` for clean, readable audit paths while keeping full subpath detail.
+    nonisolated static func abbreviateHomePath(
+        _ rawPath: String,
+        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path
+    ) -> String {
+        let stdHome = URL(fileURLWithPath: homeDirectory).standardizedFileURL.path
+        let stdPath = URL(fileURLWithPath: rawPath).standardizedFileURL.path
+        if stdPath.hasPrefix(stdHome + "/") {
+            return "~" + String(stdPath.dropFirst(stdHome.count))
+        }
+        if rawPath.hasPrefix(homeDirectory + "/") {
+            return "~" + String(rawPath.dropFirst(homeDirectory.count))
+        }
+        return rawPath
+    }
+
+    /// Builds the exact, untruncated list of filesystem targets (including individual `DerivedData/<Project-Hash>`
+    /// folders and exclusive `sha256-*` Ollama layer blobs) that will move to macOS Trash upon confirmation.
+    nonisolated static func buildPreviewTargets(
+        for items: [ReclaimableItem],
+        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path
+    ) -> [TrashPreviewTarget] {
+        var targets: [TrashPreviewTarget] = []
+        for item in items {
+            if item.hasSubItems {
+                for sub in item.selectedSubItems {
+                    targets.append(
+                        TrashPreviewTarget(
+                            id: sub.id,
+                            title: sub.title,
+                            displayPath: abbreviateHomePath(sub.path, homeDirectory: homeDirectory),
+                            rawPath: sub.path,
+                            sizeBytes: sub.sizeBytes,
+                            category: item.category,
+                            associatedExclusivePaths: []
+                        )
+                    )
+                }
+            } else if item.isSelected {
+                let prettyAssoc = item.associatedPaths.map { abbreviateHomePath($0, homeDirectory: homeDirectory) }
+                targets.append(
+                    TrashPreviewTarget(
+                        id: item.id,
+                        title: item.title,
+                        displayPath: abbreviateHomePath(item.path, homeDirectory: homeDirectory),
+                        rawPath: item.path,
+                        sizeBytes: item.sizeBytes,
+                        category: item.category,
+                        associatedExclusivePaths: prettyAssoc
+                    )
+                )
+            }
+        }
+        return targets
+    }
+
+    private func performTrashMove(of sourceURL: URL, using fm: FileManager) throws {
+        if let customTrashDirectory {
+            let dest = customTrashDirectory.appendingPathComponent("\(UUID().uuidString.prefix(8))_\(sourceURL.lastPathComponent)")
+            try fm.moveItem(at: sourceURL, to: dest)
+        } else {
+            var trashedURL: NSURL?
+            try fm.trashItem(at: sourceURL, resultingItemURL: &trashedURL)
+        }
+    }
+
     func moveSelectedItemsToTrash(
         _ items: [ReclaimableItem],
         licenseState: DiskSlimLicenseState,
@@ -159,7 +230,7 @@ actor SafeCleanupExecutor {
         homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path
     ) -> CleanupExecutionOutcome {
         var history = loadHistory()
-        let selected = items.filter { $0.isSelected }
+        let selected = items.filter { $0.effectiveSelectedTargetCount > 0 }
         guard !selected.isEmpty else {
             return CleanupExecutionOutcome(
                 ok: true,
@@ -205,7 +276,7 @@ actor SafeCleanupExecutor {
                 )
             }
 
-            let totalRequestedBytes = selected.reduce(Int64(0)) { $0 + $1.sizeBytes }
+            let totalRequestedBytes = selected.reduce(Int64(0)) { $0 + $1.effectiveSelectedBytes }
             let remainingFree = max(0, DiskSlimLicenseState.freeQuotaBytes - history.freeTierBytesUsed)
             if totalRequestedBytes > remainingFree {
                 return CleanupExecutionOutcome(
@@ -225,6 +296,25 @@ actor SafeCleanupExecutor {
         var skipped: [String] = []
 
         for item in selected {
+            if item.hasSubItems {
+                for sub in item.selectedSubItems {
+                    guard Self.isPathSafeToTrash(sub.path, homeDirectory: homeDirectory) else {
+                        skipped.append("Protected path blocked: \(sub.title)")
+                        continue
+                    }
+                    let subURL = URL(fileURLWithPath: sub.path)
+                    guard fm.fileExists(atPath: subURL.path) else { continue }
+                    do {
+                        try performTrashMove(of: subURL, using: fm)
+                        moved += 1
+                        reclaimed += sub.sizeBytes
+                    } catch {
+                        skipped.append("\(sub.title): \(error.localizedDescription)")
+                    }
+                }
+                continue
+            }
+
             guard Self.isPathSafeToTrash(item.path, homeDirectory: homeDirectory) else {
                 skipped.append("Protected path blocked: \(item.title)")
                 continue
@@ -233,8 +323,12 @@ actor SafeCleanupExecutor {
             guard fm.fileExists(atPath: targetURL.path) else { continue }
 
             do {
-                var trashedURL: NSURL?
-                try fm.trashItem(at: targetURL, resultingItemURL: &trashedURL)
+                try performTrashMove(of: targetURL, using: fm)
+                for assocPath in item.associatedPaths {
+                    guard Self.isPathSafeToTrash(assocPath, homeDirectory: homeDirectory),
+                          fm.fileExists(atPath: assocPath) else { continue }
+                    try? performTrashMove(of: URL(fileURLWithPath: assocPath), using: fm)
+                }
                 moved += 1
                 reclaimed += item.sizeBytes
             } catch {

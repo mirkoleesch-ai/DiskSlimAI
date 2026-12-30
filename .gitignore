@@ -6,3 +6,5 @@ data/
 __pycache__/
 *.pyc
 *.xcuserdata
+*.provisionprofile
+dist_appstore/

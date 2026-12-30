@@ -1,8 +1,8 @@
-# DiskSlim AI v1.2.1 — Verkaufs- & Launch-Kit (`r/macapps` + `r/LocalLLaMA` + `Show HN` + Social)
+# DiskSlim AI v1.2.2 — Verkaufs- & Launch-Kit (`r/macapps` + `r/LocalLLaMA` + `Show HN` + Social)
 
 - **Live Sales & Download Landing Page:** https://macguardian.baseguard402.xyz/diskslim
-- **Direct macOS 14+ Signed App Download (`.zip`):** https://macguardian.baseguard402.xyz/diskslim/DiskSlim-AI-1.2.1-macOS-arm64.zip
-- **SHA-256 Checksum:** https://macguardian.baseguard402.xyz/diskslim/DiskSlim-AI-1.2.1-macOS-arm64.zip.sha256
+- **Direct macOS 14+ Signed App Download (`.zip`):** https://macguardian.baseguard402.xyz/diskslim/DiskSlim-AI-1.2.2-macOS-arm64.zip
+- **SHA-256 Checksum:** https://macguardian.baseguard402.xyz/diskslim/DiskSlim-AI-1.2.2-macOS-arm64.zip.sha256
 - **Homebrew Cask:** `brew install --cask mirkoleesch-ai/macguardian/diskslim-ai`
 - **GitHub Repository:** https://github.com/mirkoleesch-ai/DiskSlimAI
 
@@ -44,7 +44,7 @@ cd /Users/mike/.gemini/antigravity/scratch/DiskSlimAI
 **Flair:** `[Self-Promotion]` oder `[Developer]`
 
 **Title:**
-> **[Launch] DiskSlim AI v1.2.1 — 1.1 MB native Swift/SwiftUI menu bar cleaner for Apple Silicon: reclaims orphaned Ollama/HuggingFace blobs & Xcode bloat, protects browser logins, 100% Trash-safe + Magic-Byte File Recovery (€19 one-time, no subscription)**
+> **[Launch] DiskSlim AI v1.2.2 — 1.1 MB native Swift/SwiftUI menu bar cleaner for Apple Silicon: reclaims orphaned Ollama/HuggingFace blobs & Xcode bloat, protects browser logins, 100% Trash-safe + Magic-Byte File Recovery (€19 one-time, no subscription)**
 
 **Body (Markdown für Reddit):**
 ```markdown
@@ -52,7 +52,7 @@ Hey r/macapps! 👋
 
 After launching **MacGuardian AI** recently, several developers running local AI models and Xcode on 256 GB / 512 GB Apple Silicon MacBooks asked me for a cleaner that actually understands **modern AI & developer storage bloat** — without Electron bloat, root daemons, or dark-pattern subscriptions.
 
-So I built **DiskSlim AI v1.2.1** — a **1.1 MB native Swift & SwiftUI** menu bar utility for macOS 14+ (Apple Silicon, zero third-party dependencies, 8 native languages).
+So I built **DiskSlim AI v1.2.2** — a **1.1 MB native Swift & SwiftUI** menu bar utility for macOS 14+ (Apple Silicon, zero third-party dependencies, 8 native languages).
 
 ### What makes DiskSlim AI different from generic Mac cleaners:
 * **🧠 Local AI Manifest Protection (`~/.ollama`, HuggingFace, LM Studio, MLX):** Parses active Ollama model manifests first so your working LLMs stay 100% intact, while dead orphaned multi-GB layer blobs, stale HuggingFace snapshots, Xcode `DerivedData`, and inactive `node_modules` move safely to macOS Trash.
@@ -92,7 +92,7 @@ brew install --cask mirkoleesch-ai/macguardian/diskslim-ai
 ```text
 Hi HN,
 
-I built DiskSlim AI (v1.2.1), a 1.1 MB zero-dependency native Swift/SwiftUI menu bar utility for macOS 14+ (Apple Silicon) focused on reclaiming the 20–80 GB of hidden local AI and dev caches that pile up on 256/512 GB Macs without risking active models or browser logins.
+I built DiskSlim AI (v1.2.2), a 1.1 MB zero-dependency native Swift/SwiftUI menu bar utility for macOS 14+ (Apple Silicon) focused on reclaiming the 20–80 GB of hidden local AI and dev caches that pile up on 256/512 GB Macs without risking active models or browser logins.
 
 A few technical details on how it works under the hood:
 
@@ -120,7 +120,7 @@ Happy to answer questions about Swift file scanning performance on APFS or local
 ```markdown
 If you pull, quantize, or swap models frequently in **Ollama, HuggingFace, LM Studio, or MLX** on an Apple Silicon Mac, interrupted pulls and old tags often leave 15–60 GB of unreferenced `sha256-*` blobs sitting on your SSD.
 
-Manually deleting files in `~/.ollama/models/blobs` is risky because layers are shared across manifests. I built **DiskSlim AI v1.2.1** (1.1 MB native Swift/SwiftUI, macOS 14+, zero dependencies) to solve this cleanly:
+Manually deleting files in `~/.ollama/models/blobs` is risky because layers are shared across manifests. I built **DiskSlim AI v1.2.2** (1.1 MB native Swift/SwiftUI, macOS 14+, zero dependencies) to solve this cleanly:
 
 * Parses `~/.ollama/models/manifests/**` first and marks every active layer & config digest as **protected**
 * Flags only dead orphaned Ollama blobs + stale HuggingFace/LM Studio/MLX caches, Xcode `DerivedData`, and browser ServiceWorker bloat (without touching login cookies)
@@ -131,10 +131,10 @@ Manually deleting files in `~/.ollama/models/blobs` is risky because layers are 
 
 ---
 
-## 6. X / Twitter & LinkedIn Launch Copy (`v1.2.1`)
+## 6. X / Twitter & LinkedIn Launch Copy (`v1.2.2`)
 
 ### X / Twitter Launch Post
-> Shipped **DiskSlim AI v1.2.1** for Apple Silicon Macs 💾⚡
+> Shipped **DiskSlim AI v1.2.2** for Apple Silicon Macs 💾⚡
 >
 > • Reclaims orphaned Ollama/HuggingFace model blobs without breaking active manifests
 > • Clears browser caches while keeping active login cookies protected
@@ -145,7 +145,7 @@ Manually deleting files in `~/.ollama/models/blobs` is risky because layers are 
 > https://macguardian.baseguard402.xyz/diskslim
 
 ### LinkedIn Launch Post
-> Neues Schwester-Tool zu MacGuardian AI veröffentlicht: **DiskSlim AI v1.2.1** für Apple Silicon Macs 💾🛡️
+> Neues Schwester-Tool zu MacGuardian AI veröffentlicht: **DiskSlim AI v1.2.2** für Apple Silicon Macs 💾🛡️
 >
 > Wer lokal mit Ollama, HuggingFace, Xcode oder mehreren Browsern arbeitet, verliert schnell 20–80 GB SSD-Speicher durch verwaiste Modell-Layer, ServiceWorker-Caches und vergessene Build-Artefakte.
 >

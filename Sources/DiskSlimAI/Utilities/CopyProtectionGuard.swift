@@ -203,6 +203,9 @@ enum CopyProtectionGuard {
         overrideMachineUUID: String? = nil,
         endpoint: URL? = nil
     ) async -> SeatCheckDecision {
+        if endpoint == nil && UserDefaults.standard.bool(forKey: "suite_strict_offline_mode") {
+            return .offlineGraceAllowed
+        }
         let targetURL = endpoint ?? seatVerifyEndpoint
         var req = URLRequest(url: targetURL)
         req.httpMethod = "POST"
