@@ -20,4 +20,9 @@ Native 1.1 MB Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Seq
 - **MacGuardian AI Co-Pilot & External Drive Pre-Check:** Automatically pairs with `MacGuardian AI.app` to quarantine disguised double-extension trojans (`.pdf.command`), ClickFix scripts, and invisible `U+E0001` AI prompt injections on external USB/SSD drives *before* cleaning hidden `.Trashes` and `._*` AppleDouble ghost files.
 - **Natural-Language Smart Search:** Instant queries like `videos > 500mb`, `dmg older than 30 days`, `cookies`, or `ollama`.
 - **Optional Magic-Byte File Recovery (`Pro+ Recovery`):** Rescues deleted files and reconstructs intact `JPEG`, `PNG`, and `PDF` byte streams from corrupted fragments.
-- **100% Trash-Safe:** Moves exclusively via `FileManager.trashItem` — never executes `rm -rf`.
+- **100% Trash-Safe & Little-Snitch-Ready:** Moves exclusively via `FileManager.trashItem` (never executes `rm -rf`) and includes a 1-click **Strict 100% Offline Mode** (`0` outbound network requests).
+
+## Explore the Full Apple-Notarized 4-App Mac AI Suite (`brew tap mirkoleesch-ai/macguardian`)
+- 🛡️ **[MacGuardian AI v1.2.5](https://macguardian.baseguard402.xyz)** (`brew install --cask mirkoleesch-ai/macguardian/macguardian-ai`): Unprivileged Apple Silicon watts/temp telemetry, ClickFix clipboard guard, MCP `U+E0001` scanner & local LLM port shield.
+- 🎙️ **[DictateBar AI v1.4.0](https://macguardian.baseguard402.xyz/dictatebar)** (`brew install --cask mirkoleesch-ai/macguardian/dictatebar-ai`): Hold `Fn` to dictate 4× faster into any Mac app with a 60fps Dynamic-Notch HUD, Magic Edit & 13 languages.
+- 🗜️ **[ShrinkDrop Pro v1.3.0](https://macguardian.baseguard402.xyz/shrinkdrop)** (`brew install --cask mirkoleesch-ai/macguardian/shrinkdrop-pro`): 100% offline Dynamic-Notch PDF, image & HEVC video compressor (up to 85% smaller) + GPS/EXIF metadata stripper.
