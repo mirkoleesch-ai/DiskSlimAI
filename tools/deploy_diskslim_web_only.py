@@ -82,7 +82,23 @@ def main() -> int:
             sys.path.insert(0, str(SURV_TOOLS))
         import ssh_fast  # type: ignore
 
-        for src, dst in uploads:
+        # Reihenfolge: erst ZIP + SHA, dann pruefen, ob der Server das ZIP wirklich ausliefert,
+        # erst danach die HTML-Seite (sonst zeigen die Download-Links ins Leere).
+        ordered = [uploads[1], uploads[2], uploads[0]]
+        import urllib.error
+        import urllib.request
+
+        for src, dst in ordered:
+            if src == html:
+                try:
+                    req = urllib.request.Request(f"{SITE}/{ZIP_NAME}", method="HEAD")
+                    code = urllib.request.urlopen(req, timeout=20).status
+                except urllib.error.HTTPError as e:
+                    code = e.code
+                if code != 200:
+                    print(json.dumps({"ok": False, "stage": "verify_zip", "http": code,
+                                      "error": "Server does not serve the new ZIP (route/version in x402_server.py?). index.html NOT uploaded."}))
+                    return 1
             res = ssh_fast.scp_upload(src, dst, timeout=60)
             if res.returncode != 0:
                 print(json.dumps({"ok": False, "file": src.name, "error": res.stderr[:200]}))
