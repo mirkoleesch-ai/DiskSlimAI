@@ -177,6 +177,16 @@ final class DiskSlimViewModel: ObservableObject {
         items.reduce(0) { $0 + $1.sizeBytes }
     }
 
+    /// Nur Eintraege, die nicht manuell bestaetigt werden muessen (z. B. KEINE lokalen Modelle).
+    var safeReclaimableBytes: Int64 {
+        items.filter { $0.safety != .manualOptIn }.reduce(0) { $0 + $1.sizeBytes }
+    }
+
+    /// Eintraege mit manuellem Opt-In (z. B. installierte Ollama-Modelle), die nie automatisch ausgewaehlt werden.
+    var optionalReclaimableBytes: Int64 {
+        items.filter { $0.safety == .manualOptIn }.reduce(0) { $0 + $1.sizeBytes }
+    }
+
     var selectedBytes: Int64 {
         activeCleanerItems.reduce(0) { $0 + $1.effectiveSelectedBytes }
     }

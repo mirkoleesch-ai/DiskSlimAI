@@ -615,8 +615,10 @@ struct MainDashboardView: View {
                 HStack(spacing: 10) {
                     metricHeroTile(
                         title: L10n.tr("reclaimable", lang: vm.lang),
-                        value: vm.formattedBytes(vm.totalReclaimableBytes),
-                        sub: "\(vm.items.count) \(L10n.tr("items_detected", lang: vm.lang))",
+                        value: vm.formattedBytes(vm.safeReclaimableBytes),
+                        sub: vm.optionalReclaimableBytes > 0
+                            ? "+ \(vm.formattedBytes(vm.optionalReclaimableBytes)) \(vm.lang == .de ? "optional (manuell wählen)" : "optional (manual opt-in)")"
+                            : "\(vm.items.count) \(L10n.tr("items_detected", lang: vm.lang))",
                         tint: .dsIndigo
                     )
                     metricHeroTile(
