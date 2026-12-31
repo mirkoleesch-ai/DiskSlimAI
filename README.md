@@ -5,6 +5,7 @@ Native 1.1 MB Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Seq
 - **🌐 Official Website, 5-Day Free Trial & Lifetime Pro Checkout (`19 €` / `34 €` Pro+ Recovery):** [https://macguardian.baseguard402.xyz/diskslim](https://macguardian.baseguard402.xyz/diskslim)
 - **🚀 Featured on Product Hunt (20% Launch Code `LAUNCH20` → `15.20 €`):** [https://www.producthunt.com/products/diskslim-ai?launch=diskslim-ai](https://www.producthunt.com/products/diskslim-ai?launch=diskslim-ai)
 - **⬇ Direct Signed macOS 14+ Download (`v1.2.3`, `.zip`):** [`DiskSlim-AI-1.2.3-macOS-arm64.zip`](https://github.com/mirkoleesch-ai/DiskSlimAI/releases/download/v1.2.3/DiskSlim-AI-1.2.3-macOS-arm64.zip) ([SHA-256](https://github.com/mirkoleesch-ai/DiskSlimAI/releases/download/v1.2.3/DiskSlim-AI-1.2.3-macOS-arm64.zip.sha256))
+- **Check your own Ollama folder (read-only script, MIT):** [How Ollama stores models + orphaned-blob checker](docs/ollama-orphaned-blobs.md)
 - **🍺 Install in 1 Line via Homebrew:**
   ```bash
   brew install --cask mirkoleesch-ai/macguardian/diskslim-ai
