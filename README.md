@@ -16,9 +16,9 @@ Native 1.1 MB Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Seq
 
 ## Demo
 
-![DiskSlim AI demo: scan, preview, move to Trash, file rescue](landing/diskslim-demo.gif)
+![DiskSlim AI screen recording: Overview tab with live rescan](landing/diskslim-demo-real.gif)
 
-*Illustrative preview of the workflow. Numbers and file names are examples.*
+*Real screen recording of the Overview tab with a live rescan (German UI). It only shows size totals per category, no file names. See the [illustrative workflow preview](landing/diskslim-demo.gif) for the full flow with example numbers.*
 
 ## Highlights
 - **Local AI & Per-Project Xcode Bloat Diet:** Reference-counts `~/.ollama/models/manifests` so active and shared model weights remain untouched, expands Xcode `DerivedData/<Project-Hash>` per project (keeping active `<18h` workspace indexes warm by default), and previews every exact file path before moving cleanly to macOS Trash.
