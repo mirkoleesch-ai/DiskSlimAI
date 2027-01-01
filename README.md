@@ -1,6 +1,6 @@
 # DiskSlim AI v1.2.4 — Apple Silicon Storage Cleaner, AI Model Diet & File Recovery
 
-Native 1.1 MB Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Sequoia, 8 native languages: `EN, DE, JA, ES, FR, 简体中文, PT, 한국어`), built to pair seamlessly with **[MacGuardian AI](https://macguardian.baseguard402.xyz)**.
+Small native Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Sequoia, 8 native languages: `EN, DE, JA, ES, FR, 简体中文, PT, 한국어`), built to pair seamlessly with **[MacGuardian AI](https://macguardian.baseguard402.xyz)**.
 
 - **🌐 Official Website, 5-Day Free Trial & Lifetime Pro Checkout (`19 €` / `34 €` Pro+ Recovery):** [https://macguardian.baseguard402.xyz/diskslim](https://macguardian.baseguard402.xyz/diskslim)
 - **🚀 Featured on Product Hunt (20% Launch Code `LAUNCH20` → `15.20 €`):** [https://www.producthunt.com/products/diskslim-ai?launch=diskslim-ai](https://www.producthunt.com/products/diskslim-ai?launch=diskslim-ai)
@@ -28,8 +28,8 @@ Native 1.1 MB Swift & SwiftUI menu-bar storage saver for macOS 14+ (Sonoma / Seq
 - **Safe Browser & Cookie Control:** Clears gigabytes of Chrome, Safari/WebKit, Brave, Arc, Edge & Firefox ServiceWorker/HTTP caches while keeping active login cookie stores unselected by default (`Manual Opt-In`).
 - **MacGuardian AI Co-Pilot & External Drive Pre-Check:** Automatically pairs with `MacGuardian AI.app` to quarantine disguised double-extension trojans (`.pdf.command`), ClickFix scripts, and invisible `U+E0001` AI prompt injections on external USB/SSD drives *before* cleaning hidden `.Trashes` and `._*` AppleDouble ghost files.
 - **Natural-Language Smart Search:** Instant queries like `videos > 500mb`, `dmg older than 30 days`, `cookies`, or `ollama`.
-- **Optional Magic-Byte File Recovery (`Pro+ Recovery`):** Rescues deleted files and reconstructs intact `JPEG`, `PNG`, and `PDF` byte streams from corrupted fragments.
-- **100% Trash-Safe & Little-Snitch-Ready:** Moves exclusively via `FileManager.trashItem` (never executes `rm -rf`) and includes a 1-click **Strict 100% Offline Mode** (`0` outbound network requests).
+- **Optional Magic-Byte File Recovery (`Pro+ Recovery`):** Restores files that are still in the Trash, external `.Trashes` or AutoSave buffers, and extracts `JPEG`, `PNG` and `PDF` data from damaged files. Files from an already emptied Trash cannot be recovered.
+- **100% Trash-Safe & Little-Snitch-Ready:** Moves exclusively via `FileManager.trashItem` (never executes `rm -rf`). By default the app contacts our server for offers and license checks; the **Strict Offline Mode** switch turns this off.
 
 ## Explore the Full Apple-Notarized 4-App Mac AI Suite (`brew tap mirkoleesch-ai/macguardian`)
 - 🛡️ **[MacGuardian AI v1.2.5](https://macguardian.baseguard402.xyz)** (`brew install --cask mirkoleesch-ai/macguardian/macguardian-ai`): Unprivileged Apple Silicon watts/temp telemetry, ClickFix clipboard guard, MCP `U+E0001` scanner & local LLM port shield.
