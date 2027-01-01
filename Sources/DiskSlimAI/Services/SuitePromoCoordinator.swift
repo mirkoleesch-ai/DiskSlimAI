@@ -60,6 +60,32 @@ struct SuiteRemotePromoPayload: Codable, Sendable {
     var expiry_notice: ExpiryNoticeInfo = ExpiryNoticeInfo()
     var cross_promo: CrossPromoInfo = CrossPromoInfo()
 
+    /// Ein Rabattcode besteht nur aus Großbuchstaben, Ziffern, - und _. So kann der Server keinen Befehl
+    /// in die Zwischenablage legen.
+    static func isSafePromoCode(_ code: String) -> Bool {
+        code.range(of: "\\A[A-Z0-9][A-Z0-9_-]{1,23}\\z", options: .regularExpression) != nil
+    }
+
+    /// Vom Server gelieferte Links dürfen nur auf die eigene Website zeigen.
+    static func isOfficialURL(_ raw: String) -> Bool {
+        guard let parts = URLComponents(string: raw), parts.scheme == "https",
+              parts.user == nil, parts.password == nil, parts.port == nil else { return false }
+        return parts.host?.lowercased() == "macguardian.baseguard402.xyz"
+    }
+
+    /// Ersetzt alles Unzulässige durch die fest eingebauten Werte. Gilt für Serverantwort und Zwischenspeicher.
+    func sanitized() -> SuiteRemotePromoPayload {
+        var clean = self
+        if !promo.code.isEmpty, !Self.isSafePromoCode(promo.code) {
+            clean.promo = PromoInfo()
+        }
+        clean.cross_promo.apps = cross_promo.apps.filter { Self.isOfficialURL($0.url) }
+        if !Self.isOfficialURL(cross_promo.bundle_banner.url) {
+            clean.cross_promo.bundle_banner = BundleBannerInfo()
+        }
+        return clean
+    }
+
     static let defaultApps: [SisterAppEntry] = [
         SisterAppEntry(
             slug: "macguardian",
@@ -143,7 +169,7 @@ final class SuitePromoCoordinator: ObservableObject {
         self.strictOfflineMode = UserDefaults.standard.bool(forKey: Self.strictOfflineDefaultsKey)
         if let raw = UserDefaults.standard.data(forKey: "suite_promo_cfg_v1_\(appSlug)"),
            let decoded = try? JSONDecoder().decode(SuiteRemotePromoPayload.self, from: raw) {
-            self.config = decoded
+            self.config = decoded.sanitized()
         } else {
             self.config = SuiteRemotePromoPayload()
         }
@@ -180,7 +206,7 @@ final class SuitePromoCoordinator: ObservableObject {
                   let decoded = try? JSONDecoder().decode(SuiteRemotePromoPayload.self, from: data),
                   decoded.ok else { return }
             await MainActor.run { [weak self] in
-                self?.config = decoded
+                self?.config = decoded.sanitized()
                 UserDefaults.standard.set(data, forKey: cacheKey)
             }
         }

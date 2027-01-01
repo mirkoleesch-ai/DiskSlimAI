@@ -112,7 +112,7 @@ enum MacGuardianBridgeService {
             DistributedNotificationCenter.default().postNotificationName(
                 Notification.Name("com.mirkoleesch.macsuite.diskslim.coop_ping"),
                 object: "com.diskslim.ai",
-                userInfo: ["diskslim_version": "1.2.3"],
+                userInfo: ["diskslim_version": "1.2.4"],
                 deliverImmediately: false
             )
         }

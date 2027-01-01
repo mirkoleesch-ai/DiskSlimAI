@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT_DIR"
 
-VERSION="1.2.3"
+VERSION="1.2.4"
 ./build_app.sh
 
 ZIP_NAME="DiskSlim-AI-${VERSION}-macOS-arm64.zip"
